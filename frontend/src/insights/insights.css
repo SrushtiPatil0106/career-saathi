@@ -1,0 +1,43 @@
+.in-week, .in-modes button {
+  font-weight: 650;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  font-size: 13px;
+  min-height: 42px;
+}
+.in-week[aria-pressed=true], .in-modes button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.in-week:hover, .in-modes button:hover { border-color: var(--accent) }
+.in-rail {
+  display: flex;
+  background: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 8px;
+  height: 7px;
+}
+.in-rail > span { background: var(--accent); border-radius: 5px }
+.in-week[aria-pressed=false] .in-rail > span { opacity: .55 }
+.in-detail { padding: 18px; border-radius: 14px; background: var(--panel) }
+.in-days, .in-scores, .in-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
+.in-scores { flex-wrap: nowrap; gap: 3px; margin-bottom: 14px }
+.in-days li, .in-scores li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  padding: 9px 0;
+  flex: 1;
+  font-size: 11px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.in-days li { min-width: 70px; background: var(--surface); border-radius: 10px }
+.in-days strong, .in-scores b { font-size: 13px; color: var(--ink) }
+.in-scores .in-rail { width: 22px; height: 72px; align-items: end; margin-top: 0 }
+.in-scores .in-rail > span { width: 100%; opacity: .65 }
+.in-scores li:last-child .in-rail > span { opacity: 1 }

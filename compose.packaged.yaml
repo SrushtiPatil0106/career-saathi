@@ -1,0 +1,26 @@
+# Run alone for an isolated H2 demo, or layer on compose.yaml to use PostgreSQL.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: deployment/Dockerfile.packaged
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8090}:8090"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      CAREER_EMBEDDINGS_ENABLED: ${CAREER_EMBEDDINGS_ENABLED:-false}
+      JWT_SECRET: ${JWT_SECRET:-}
+    volumes:
+      - appdata:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=96m,mode=1777
+volumes:
+  appdata:

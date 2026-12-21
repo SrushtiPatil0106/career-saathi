@@ -1,0 +1,99 @@
+.coach-area {
+  line-height: 1.65;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.coach-area :is(.panel, form, section, div, span, textarea) { min-width: 0; }
+.coach-area h2 { margin: 0; font-size: 21px; line-height: 1.4; font-weight: 780; letter-spacing: -.035em; }
+.coach-area h3 { font-size: 17px; margin: 22px 0 12px; }
+.coach-area svg { flex-shrink: 0; }
+.coach-row,.coach-inline,.coach-caption,.coach-points,.coach-signals,.coach-reading,.coach-reading a,.coach-signals span { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.coach-row { justify-content: space-between; }
+.coach-caption { font-size: 12px; color: var(--secondary); margin-block: 5px; gap: 6px; }
+.coach-icon { padding: 12px; background: var(--tint); color: var(--accent); border-radius: 15px; }
+.coach-log { overflow-y: auto; max-height: clamp(310px, 48vh, 680px); padding: 20px 4px; margin: 16px 0; border-block: 1px solid var(--line); }
+.coach-welcome { text-align: center; padding: 4px 0; max-width: 630px; margin: auto; }
+.coach-welcome > svg { margin: 0 auto 10px; }
+.coach-welcome p { margin: 8px auto 16px; max-width: 460px; }
+.coach-prompts,.coach-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.coach-prompts button,.coach-options button { text-align: left; padding: 12px 15px; font-size: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
+.coach-prompts button { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.coach-prompts svg,.coach-options svg,.coach-reading a { color: var(--accent); }
+.coach-prompts button:hover,.coach-options button:hover,.coach-options button[aria-pressed=true] { border-color: var(--accent); background: var(--tint); }
+.coach-pair { display: grid; gap: 12px; margin-bottom: 22px; }
+.coach-human,.coach-response { border-radius: 16px; padding: 13px 17px; }
+.coach-human { justify-self: end; max-width: 83%; background: var(--button); color: white; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.coach-response { max-width: 90%; justify-self: start; background: var(--panel); border-bottom-left-radius: 4px; }
+.coach-response .coach-caption { font-weight: 700; margin: 0 0 8px; }
+.coach-prose { white-space: pre-wrap; }
+.coach-reading { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 11px; gap: 8px 14px; }
+.coach-reading a { font-weight: 650; font-size: 13px; gap: 5px; }
+.coach-reading a:hover { text-decoration: underline; }
+.coach-write { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 15px; }
+.coach-write:focus-within { border-color: var(--accent); }
+.coach-write textarea { width: 100%; resize: vertical; padding-inline: 6px; border: none; background: transparent; color: inherit; }
+.coach-area .coach-opt { display: flex; align-items: start; gap: 10px; margin-block: 12px; font-size: 13px; color: var(--secondary); cursor: pointer; }
+.coach-area .coach-opt input { appearance: auto; width: 17px; height: 17px; flex-shrink: 0; accent-color: var(--accent); margin-top: 3px; }
+.coach-columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(270px,32%); gap: 20px; align-items: start; }
+.coach-work { scroll-margin-top: 100px; }
+.coach-work .field { display: grid; gap: 8px; margin-top: 16px; }
+.coach-work textarea { width: 100%; resize: vertical; font-weight: 450; }
+.coach-note { font-size: 14px; margin: 8px 0 15px; }
+.coach-options button { display: grid; gap: 7px; padding: 16px; }
+.coach-options strong { font-size: 16px; }
+.coach-options span { color:var(--secondary); font-weight: 475; }
+.coach-tip { display: flex; gap: 10px; margin: 18px 0; padding: 14px; font-size: 13px; background: var(--panel); border-radius: 12px; }
+.coach-tip svg { margin-top: 2px; color: var(--accent); }
+.coach-list { max-height: 540px; overflow: auto; padding: 6px; margin: -6px; }
+.coach-history { display: flex; align-items: center; padding: 10px; gap: 6px; border-radius: 14px; border: 1px solid var(--line); margin: 10px 0; }
+.coach-history:hover,.coach-active { border-color: var(--accent); }
+.coach-open { text-align: left; flex: 1; font-size: 13px; display: grid; gap: 5px; min-width: 0; }
+.coach-delete { color: var(--secondary); display: grid; padding: 9px; border-radius: 10px; }
+.coach-delete:hover { background: var(--panel); color: var(--accent); }
+.coach-history .coach-caption { margin: 0; }
+.coach-points { color: var(--accent); gap: 3px; font-weight: 700; }
+.coach-meter { height: 5px; width: 100%; background: var(--line); border-radius: 10px; }
+.coach-meter span { display:block; background: var(--accent); border-radius: inherit; height: 100%; }
+.coach-empty { background: var(--panel); padding: 14px; border-radius: 12px; font-size: 14px; }
+.coach-work form .coach-caption { color: var(--secondary); margin-top: 18px; }
+.coach-area .coach-question,.coach-summary { margin: 12px 0 18px; }
+.coach-area details { background: var(--panel); padding-inline: 15px; border-radius: 12px; margin: 10px 0; border-bottom: none; }
+.coach-area summary { font-weight: 700; color: var(--accent); font-size: 14px; padding: 13px 0; }
+.coach-area details summary::after { content: '+'; }
+.coach-area details[open] summary::after { content: '−'; }
+.coach-area details[open] { padding-bottom: 4px; }
+.coach-area details[open] p { margin-bottom: 8px; }
+.coach-rubric p { font-size: 13px; }
+.coach-signals span { font-size: 12px; font-weight: 650; padding: 5px 10px; border-radius: 15px; background:var(--tint); color:var(--accent); gap: 3px; }
+.coach-signals .coach-hit { background: #dcf8ed; color:#05664c; }
+.coach-signals { margin: 14px 0; }
+.coach-advice { padding: 12px 17px; border-left: 3px solid var(--accent); background:var(--tint); border-radius: 0 12px 12px 0; margin: 14px 0; }
+.coach-result { font-size: 14px; padding-bottom: 16px; }
+.coach-result .coach-prose { margin-top: 6px; }
+.coach-area button:disabled { opacity:.62; cursor:default; }
+@media(max-width:1060px){
+  .coach-columns { grid-template-columns: 1fr; }
+}
+@media(max-width:660px){
+  .coach-options,.coach-prompts { grid-template-columns: 1fr; }
+  .coach-options button { grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 12px; }
+  .coach-options span { grid-column: 2; }
+  .coach-response { max-width: 100%; }
+  .coach-write { flex-direction: column; align-items: stretch; }
+  .coach-welcome h2 { font-size: 18px; }
+  .coach-welcome p { font-size: 14px; }
+  .coach-log { max-height: 435px; }
+}
+.coach-method { color: var(--secondary); font-size: 12px; margin-top: 10px; }
+.coach-clock {
+  display:flex; align-items:center; gap:5px 10px; flex-wrap:wrap; color:var(--secondary);
+  font-size:13px; border-block:1px solid var(--line); padding-block:7px; margin-bottom:12px;
+}
+.coach-clock [role=timer] { font-weight:750; font-variant-numeric:tabular-nums; color:var(--ink); }
+.coach-clock [role=status] { font-size:12px; }
+.coach-clock button { min-height:36px; font-size:13px; }
+.coach-area .coach-steps { display:flex; gap:6px; margin-block:15px; }
+.coach-steps > span { width:100%; height:5px; background:var(--line); border-radius:6px; }
+.coach-steps > .active { background:var(--accent); }
+.coach-steps > .finished { background:#16a47f; }
+.coach-work [tabindex="-1"]:focus { outline:none; }

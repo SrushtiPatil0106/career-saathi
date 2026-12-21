@@ -1,0 +1,40 @@
+name: Verify PrepToPlaced
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Test and build the React client
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Test and package the Java server
+        working-directory: backend
+        run: sh mvnw -B -ntp clean verify
+      - name: Start the packaged app and check its API and UI
+        run: |
+          java -jar backend/target/preptoplaced-*.jar > "$RUNNER_TEMP/preptoplaced.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --fail --silent --show-error --retry 18 --retry-connrefused --retry-delay 3 http://127.0.0.1:8090/api/v1/health | grep '"UP"'
+          curl --fail --silent --show-error http://127.0.0.1:8090/ | grep 'id="root"'

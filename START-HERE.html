@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Run PrepToPlaced on your computer · 0.4.1</title>
+<style>
+* { box-sizing:border-box }
+:root { font:16px/1.66 system-ui,sans-serif; color:#45475e; --ink:#201d39; --brand:#5631cd; --line:#e5e3f1; --tint:#f5f3ff; --paper:white; --teal:#106746; --mint:#edf9f4; scroll-padding-top:1rem }
+body { margin:0; background:var(--paper); overflow-wrap:anywhere }
+header,main { width:min(92%,1080px); margin:auto }
+header,.brand,.line,.command { display:flex; gap:.7rem; align-items:center; justify-content:space-between }
+header { padding:1.25rem 0; border-bottom:1px solid var(--line); font-size:.9rem }
+.brand { font-size:1.35rem; font-weight:800; color:var(--ink); letter-spacing:-.045em }
+main { display:grid; grid-template-columns:225px minmax(0,1fr); gap:6%; padding:2rem 0 6rem }
+aside { position:sticky; top:1.5rem; align-self:start; max-height:95vh; overflow:auto; padding:5px }
+nav { margin:2rem 0; display:grid; gap:.15rem }
+nav a { padding:.42rem 0; color:var(--ink); font-weight:550; text-decoration:none; font-size:.92rem }
+nav a:hover { color:var(--brand); text-decoration:underline }
+h1,h2,h3,strong,summary { color:var(--ink) }
+h1,h2 { letter-spacing:-.04em; line-height:1.13; margin:.5rem 0 1rem }
+h1 { font-size:clamp(2.05rem,4.4vw,3.25rem); max-width:17ch }
+h2 { font-size:clamp(1.4rem,3vw,1.8rem) }
+h3 { font-size:1.1rem; margin:1.25rem 0 .4rem }
+p { margin:.7rem 0 }
+.tag { color:var(--brand); letter-spacing:.12em; font-size:.74rem; text-transform:uppercase; font-weight:750; margin:0 }
+a { color:var(--brand); font-weight:600; text-underline-offset:3px }
+a:hover { text-decoration-thickness:2px }
+:focus-visible { outline:3px solid #be6700; outline-offset:3px }
+[hidden] { display:none!important }
+fieldset { margin:0; border:0; padding:0 }
+legend { padding:0 0 .55rem }
+label { display:flex; align-items:center; gap:.65rem; min-height:44px; border-radius:9px; padding:0 .7rem; cursor:pointer; font-weight:600 }
+label:has(:checked) { color:var(--brand); background:var(--tint) }
+input { accent-color:var(--brand); width:1rem; height:1rem; margin:0 }
+section { border-top:1px solid var(--line); margin-top:2.2rem; padding-top:2rem }
+.box,.success { border-radius:15px; padding:.85rem 1.15rem; background:var(--tint); margin:1rem 0 }
+.success { background:var(--mint); color:var(--teal) }
+.success strong { color:inherit }
+ol,ul { padding-left:1.35rem }
+li { margin:.48rem 0; padding-left:.25rem }
+li::marker { color:var(--brand); font-weight:700 }
+code,kbd { border-radius:4px; background:var(--tint); color:var(--ink); padding:.1em .22em; font:.91em/1.55 ui-monospace,Consolas,monospace }
+.command { background:#201d39; color:white; border-radius:10px; margin:.75rem 0; padding:.72rem .8rem .72rem 1rem }
+.command code { color:inherit; white-space:pre-wrap; background:transparent; padding:0; min-width:0; user-select:all }
+button,.go { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.6rem 1rem; border:0; background:#5a35de; border-radius:9px; color:white; font:600 .95rem/1.35 system-ui,sans-serif; cursor:pointer; text-decoration:none }
+button { flex-shrink:0; min-height:38px; padding:.42rem .72rem; background:#413960; font-size:.82rem }
+button:hover,.go:hover { background:#4827b6 }
+.line { flex-wrap:wrap; justify-content:start; margin:1rem 0; gap:1rem }
+details { border-bottom:1px solid var(--line); padding:.45rem 0 }
+summary { font-weight:650; padding:.5rem 0; cursor:pointer }
+.small { font-size:.92rem }
+#status { position:fixed; bottom:1.25rem; left:50%; transform:translateX(-50%); width:max-content; max-width:90vw; box-shadow:0 3px 20px #18182b20; font-weight:600; background:var(--ink); color:var(--paper); border-radius:9px; padding:.65rem 1rem }
+#status:empty { display:none }
+@media(prefers-color-scheme:dark) {
+ :root { color-scheme:dark; color:#d2d2e4; --ink:#f8f8ff; --brand:#c4b6ff; --line:#373849; --tint:#282540; --paper:#15151f; --teal:#aaf2d9; --mint:#1b362e }
+ .command { border:1px solid #494660 }
+}
+@media(max-width:800px) {
+ main { display:block; padding-top:1rem }
+ aside { position:static; max-height:none; margin-bottom:1.5rem }
+ .choices { display:flex; flex-wrap:wrap }
+ label { font-size:.9rem; gap:.4rem; padding:0 .5rem }
+ nav { display:none }
+ header { padding:.8rem 0; flex-wrap:wrap }
+ .brand { font-size:1.19rem }
+}
+@media(max-width:520px) {
+ .command { flex-direction:column; align-items:start }
+ .command button { align-self:end }
+}
+@media print {
+ main { display:block; width:100%; padding:.5rem 0 }
+ aside,button,#status { display:none }
+ .command,.go { color:black; padding:0 }
+ h2,h3 { break-after:avoid }
+ section { margin-top:1rem; padding-top:1rem }
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="brand">
+    <svg aria-hidden="true" width="36" height="36" viewBox="0 0 48 48" fill="none">
+      <path d="M39 23a17 17 0 1 1-14-15" stroke="#6741ed" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M16 31 23 15 45 2 32 24Z" fill="#6741ed"/>
+      <path d="M16 31 45 2 32 24Z" fill="#4523ba"/>
+      <circle cx="24" cy="23" r="3" fill="white"/>
+    </svg>PrepToPlaced
+  </div>
+  <span>Student edition · 0.4.1</span>
+</header>
+<main>
+  <aside>
+    <fieldset hidden>
+      <legend class="tag">Choose your system</legend>
+      <div class="choices">
+        <label><input type="radio" name="os" value="win" checked> Windows</label>
+        <label><input type="radio" name="os" value="mac"> macOS</label>
+        <label><input type="radio" name="os" value="linux"> Linux</label>
+      </div>
+    </fieldset>
+    <nav aria-label="Guide">
+      <a href="#folder">1. Extract the project</a>
+      <a href="#java">2. Check Java</a>
+      <a href="#launch">3. Start the server</a>
+      <a href="#open">4. Open the app</a>
+      <a href="#demo">5. Try a student profile</a>
+      <a href="#save">6. Stop and restart</a>
+      <a href="#upgrade">Upgrade an older version</a>
+      <a href="#help">Troubleshooting</a>
+      <a href="#gemini">Optional Gemini setup</a>
+    </nav>
+  </aside>
+  <article>
+    <p class="tag">Complete ZIP · Local setup</p>
+    <h1>Run PrepToPlaced on your computer</h1>
+    <p>All you need is Java 21 and a browser. The complete ZIP includes the React screens, Spring Boot server and a local H2 database. You can practise without a ChatGPT account or a Gemini key.</p>
+    <div class="box"><strong>Already used version 0.2.0, 0.3.0 or 0.4.0?</strong> <a href="#upgrade">Copy your progress safely</a> before the first launch. For a fresh installation, start below.</div>
+    <section id="folder">
+      <h2>1. Extract the project</h2>
+      <p data-os="win"><strong>Windows</strong> · In Downloads, right-click the complete ZIP and choose <strong>Extract All…</strong>. Pick a private, writable folder outside OneDrive and click <strong>Extract</strong>. Open the extracted <code>preptoplaced</code> folder in File Explorer.</p>
+      <p data-os="mac"><strong>macOS</strong> · In Finder, double-click the complete ZIP. Move the extracted <code>preptoplaced</code> folder to a private local folder outside iCloud Drive and open it.</p>
+      <p data-os="linux"><strong>Linux</strong> · In your file manager, right-click the complete ZIP, select <strong>Extract Here</strong> and open the extracted <code>preptoplaced</code> folder. Keep it under your home directory outside shared or synced folders.</p>
+      <p>Find <code>preptoplaced.jar</code> beside this guide. It contains the compiled app. If the JAR is missing, check that you downloaded the <strong>complete ZIP</strong>. The source-only ZIP requires the build steps in <code>README.md</code>.</p>
+    </section>
+    <section id="java">
+      <h2>2. Check Java</h2>
+      <p data-os="win">Click the address bar in the extracted folder in File Explorer. Type <code>powershell</code> and press Enter. A PowerShell window opens in that folder.</p>
+      <p data-os="mac">Open Terminal with Spotlight. Type <code>cd</code> followed by a space, drag the extracted folder from Finder onto Terminal and press Return. This makes it your working folder.</p>
+      <p data-os="linux">Right-click an empty area in the extracted folder and choose <strong>Open in Terminal</strong>. Alternatively, in a terminal, type <code>cd</code> followed by a space, drag in the folder and press Enter.</p>
+      <p>Run this command in the terminal. Press Enter after pasting each command.</p>
+      <div class="command"><code>java -version</code></div>
+      <p class="success"><strong>Expected result</strong> · A line like <code>openjdk version "21.0.8"</code>. The last numbers may differ. If you see 21, continue to step 3.</p>
+      <h3>Missing Java or an older version?</h3>
+      <div data-os="win">
+        <p>Visit <a href="https://adoptium.net/temurin/releases/?version=21&amp;os=windows" target="_blank" rel="noopener">Temurin JDK 21 for Windows</a>. Choose the MSI for your processor, usually x64. You can confirm under <strong>Settings → System → About → System type</strong>. Run the installer and enable <strong>Add to PATH</strong>.</p>
+      </div>
+      <div data-os="mac">
+        <p>Check <strong>Apple menu → About This Mac</strong>. Download the PKG from <a href="https://adoptium.net/temurin/releases/?version=21&amp;os=mac" target="_blank" rel="noopener">Temurin JDK 21 for macOS</a>. Choose aarch64 for Apple silicon or x64 for Intel. Open the PKG and complete installation.</p>
+      </div>
+      <div data-os="linux">
+        <p>On Ubuntu 24.04, install OpenJDK 21 with the following command if you have permission to install software.</p>
+        <div class="command"><code>sudo apt update &amp;&amp; sudo apt install openjdk-21-jdk</code></div>
+        <p>On other distributions, use the system package manager or the <a href="https://adoptium.net/installation/linux/" target="_blank" rel="noopener">Temurin Linux installation guide</a> and select JDK 21.</p>
+      </div>
+      <p>Open a new terminal in the project folder as above and repeat <code>java -version</code>. JDK 21 is the tested version.</p>
+    </section>
+    <section id="launch">
+      <h2>3. Start the server</h2>
+      <p data-os="win">Double-click <code>Start-Windows.cmd</code> in File Explorer <strong>or</strong> run this in the PowerShell window from step 2. Choose one launch method.</p>
+      <div class="command" data-os="win"><code>.\Start-Windows.cmd</code></div>
+      <p data-os="mac linux">Run this from the terminal in the extracted folder.</p>
+      <div class="command" data-os="mac linux"><code>sh start.sh</code></div>
+      <p>Java starts a web server on your own computer. The first launch creates the database tables. Leave this terminal open while using the app. Wait for a log line containing <strong>Started PrepToPlacedApplication in</strong> followed by a time in seconds.</p>
+      <p class="small">If you see <code>APPLICATION FAILED TO START</code>, read the error above it and <a href="#help">check the common fixes</a>.</p>
+    </section>
+    <section id="open">
+      <h2>4. Open the app in your browser</h2>
+      <p>Use the same computer that is running Java. The address <code>127.0.0.1</code> points back to this device and <code>8090</code> is the default port.</p>
+      <div class="line">
+        <a class="go" href="http://127.0.0.1:8090/" target="_blank" rel="noopener">Open PrepToPlaced ↗</a>
+        <a href="http://127.0.0.1:8090/api/v1/health" target="_blank" rel="noopener">Check server health ↗</a>
+      </div>
+      <p>Or type <code>http://127.0.0.1:8090/</code> in your address bar. If you chose a custom port, replace 8090. The health page should show <code>"status":"UP"</code>.</p>
+    </section>
+    <section id="demo">
+      <h2>5. Try a student profile</h2>
+      <ol>
+        <li>Select <strong>Build my plan</strong>. Register with a sample email such as <code>learner@example.com</code> and a unique password of at least eight characters. Your online preview and local copy store accounts separately.</li>
+        <li>Under <strong>Education</strong>, try Aarya Patil, B.Tech, Year 3 and Computer Engineering. Select <strong>Continue</strong>.</li>
+        <li>Choose <strong>Java</strong> at Independent and <strong>SQL</strong> at Beginner. On the next screen select <strong>Java Backend Developer</strong> under Preferred roles.</li>
+        <li>Keep daily study time at one hour, select a target date next month and click <strong>See recommendations</strong>. Compare the three paths.</li>
+        <li>Open <strong>Dashboard</strong>. Complete the first practice task and tick its checkbox. Use <strong>Log time</strong> to record the minutes you actually studied. Reload the page to check that both were saved. Open <strong>Study insights</strong> to see your logged time and practice results.</li>
+        <li>Open <strong>Projects</strong>, save an idea and click <strong>Practise interview</strong>. Leave it marked as a proposal. Try the optional timer, explain how you would build it and use the feedback to refine your next answer.</li>
+      </ol>
+      <div class="box"><strong>What happened behind the scenes?</strong> React sent your task update to Java through an HTTP request. Spring Security checked your login. The server checked the task prerequisites, saved the change in H2 and returned your updated plan. The chart uses study minutes, so checking a task alone won’t add time.</div>
+    </section>
+    <section id="save">
+      <h2>6. Stop and restart</h2>
+      <p>Finish saving, then press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the server terminal, including on macOS. Confirm if prompted. Wait for Java to exit before moving any files. Closing your browser leaves the server running.</p>
+      <p>Next time, repeat steps 3 and 4 in the same folder and <strong>Sign in</strong>. Keep the entire <code>data</code> folder private. Its database contains personal details and its <code>history.key</code> protects your transcripts. Keep an encrypted backup with the app stopped. Never put these files in Git or a shared ZIP.</p>
+    </section>
+    <section id="upgrade">
+      <h2>Move your data to PrepToPlaced 0.4.1</h2>
+      <p>This procedure is for the default local H2 setup. If you only tried the cloud preview, start fresh at <a href="#folder">step 1</a>. If you configured PostgreSQL or Docker, back up that database and the history key separately and consult the README.</p>
+      <ol>
+        <li>Stop both versions with <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for their terminals to return to the prompt. Leave your previous project intact.</li>
+        <li>Find the old <code>data</code> folder beside the old JAR. Back up that whole folder in a private encrypted location. Keep the filenames <code>saathi.mv.db</code> and <code>history.key</code> unchanged. If you set <code>COACH_HISTORY_KEY</code> yourself, keep using the same secret. Never generate a replacement to read existing history.</li>
+        <li>Extract the new complete ZIP to a separate, empty location. Before starting it, <strong>copy</strong> the entire old <code>data</code> folder beside the new JAR. Verify the layout below. If a new database already exists, keep it safe and extract another fresh copy. Never merge or overwrite two data folders.</li>
+      </ol>
+      <div class="command"><code class="tree">preptoplaced/
+├── preptoplaced.jar
+├── START-HERE.html
+└── data/
+    ├── saathi.mv.db
+    └── history.key</code></div>
+      <p>Start 0.4.1 from its new folder. Sign in with your original local email and password. Verify your profile, roadmap progress and any chat or interview history. If something is missing, stop the new app and check the copied files. You can reopen the original folder to recover your old state. Keep each version paired with its own database.</p>
+    </section>
+    <section id="help">
+      <h2>Troubleshooting</h2>
+      <details><summary>Java is missing or I see UnsupportedClassVersionError</summary>
+        <p>Close the old terminal after installation and repeat step 2. With multiple JDKs, check which executable is first on your PATH.</p>
+        <div class="command" data-os="win"><code>where.exe java</code></div>
+        <div class="command" data-os="mac linux"><code>command -v java</code></div>
+        <p>Make sure the selected Java installation is JDK 21. On a managed college computer, ask your lab administrator for help installing it.</p>
+      </details>
+      <details><summary>The launcher closes or Java cannot find the JAR</summary>
+        <p>Open the terminal inside the extracted folder containing <code>preptoplaced.jar</code>. Try this direct launch to keep errors visible. If the JAR is missing, get the complete ZIP or build from source.</p>
+        <div class="command"><code>java -jar preptoplaced.jar</code></div>
+      </details>
+      <details><summary>The browser says “Connection refused” or port 8090 is busy</summary>
+        <p>Check for the startup message in step 3 and use <code>http</code>. If PrepToPlaced is already running, use that window. If another program uses 8090, launch from the project folder with a different port.</p>
+        <div class="command"><code>java -jar preptoplaced.jar --server.port=8091</code></div>
+        <p>Then open <a href="http://127.0.0.1:8091/" target="_blank" rel="noopener">http://127.0.0.1:8091/</a>.</p>
+      </details>
+      <details><summary>The database is locked or my account is missing</summary>
+        <p>Run one Java process per data folder. Even a second port cannot share an open H2 file. Stop the earlier launch cleanly, check that you are in the right folder and sign in again. Avoid deleting database files or keys. Restarting can expire your session.</p>
+      </details>
+      <details><summary>Editing a React or Java file has no effect</summary>
+        <p>The JAR contains a snapshot of compiled code. Follow <strong>Build from source</strong> in <code>README.md</code> and run the newly built JAR from the project root. Read the <a href="frontend/public/guide/index.html">offline student guide</a> for API examples and a walkthrough of the source.</p>
+      </details>
+    </section>
+    <section id="gemini">
+      <h2>Optional Gemini setup</h2>
+      <p>Skip this to keep practising locally. Gemini needs internet access and a separate Google API key. Check your provider’s usage limits, data terms and fees first. Use fictional student details. Only consent to sharing content that you are comfortable sending to an external provider.</p>
+      <p>Stop the running server. In the project folder, use the command below to supply <code>GEMINI_API_KEY</code> through a hidden prompt. Paste your key only when prompted, then press Enter. Never place it in React code, a screenshot or this guide.</p>
+      <p data-os="win"><strong>PowerShell</strong></p>
+      <div class="command" data-os="win"><code>$secret = Read-Host 'Gemini API key' -AsSecureString
+try {
+  $env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+  .\Start-Windows.cmd
+} finally {
+  Remove-Item Env:GEMINI_API_KEY -ErrorAction SilentlyContinue
+  $secret.Dispose()
+}</code></div>
+      <p data-os="mac linux"><strong>Terminal with Bash available</strong></p>
+      <div class="command" data-os="mac linux"><code>bash -c 'read -rsp "Gemini API key: " GEMINI_API_KEY || exit 1; echo; export GEMINI_API_KEY; exec sh start.sh'</code></div>
+      <p>For optional semantic search, read chapter 9 of the student guide first. It explains the extra provider requests and how to enable them. Leave this feature off for your first run.</p>
+      <p>Return to the app. Try <strong>Explain my options</strong> on your recommendations and check the response label. The app can fall back to local rules if credentials, quota or connectivity fail. Stop the server and close the terminal when finished.</p>
+    </section>
+    <div class="line"><a href="#top">Back to top ↑</a> <a href="frontend/public/guide/index.html">Read the offline student guide →</a></div>
+  </article>
+</main>
+<div id="status" role="status" aria-live="polite"></div>
+<script>
+const chooser = document.querySelector('fieldset')
+const platform = navigator.platform || ''
+const initial = /mac/i.test(platform) ? 'mac' : /linux/i.test(platform) ? 'linux' : 'win'
+chooser.querySelector('[value="' + initial + '"]').checked = true
+function showSystem() {
+  const os = chooser.querySelector(':checked').value
+  document.querySelectorAll('[data-os]').forEach(el => el.hidden = !el.dataset.os.split(' ').includes(os))
+}
+chooser.addEventListener('change', showSystem)
+chooser.hidden = false
+showSystem()
+
+const statusBox = document.getElementById('status')
+let timer
+function announce(text) {
+  clearTimeout(timer)
+  statusBox.textContent = text
+  timer = setTimeout(() => statusBox.textContent = '', 4000)
+}
+function selectCode(code) {
+  const range = document.createRange()
+  range.selectNodeContents(code)
+  const selection = window.getSelection()
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+document.querySelectorAll('.command code:not(.tree)').forEach(code => {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = 'Copy'
+  button.setAttribute('aria-label', 'Copy command ' + code.textContent.split('\n')[0])
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+    } catch {
+      selectCode(code)
+      let copied = false
+      try { copied = document.execCommand('copy') } catch {}
+      if (!copied) {
+        announce('Command selected. Press Ctrl+C or Command+C to copy.')
+        return
+      }
+      window.getSelection().removeAllRanges()
+    }
+    announce('Command copied')
+  }
+  code.parentNode.append(button)
+})
+</script>
+</body>
+</html>
