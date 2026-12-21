@@ -4,3 +4,4 @@ backend/mvnw.cmd text eol=crlf
 *.png binary
 Start-Windows.cmd text eol=crlf
 start.sh text eol=lf
+deployment/package-release.sh text eol=lf

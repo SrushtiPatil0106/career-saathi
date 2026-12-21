@@ -17,3 +17,5 @@ data/
 *.trace.db
 *.jar
 *.zip
+
+/release-assets/

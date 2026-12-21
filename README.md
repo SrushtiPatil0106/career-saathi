@@ -70,7 +70,7 @@ java -jar backend/target/preptoplaced-0.4.1.jar
 
 Windows PowerShell uses `.\mvnw.cmd clean verify` in the backend folder. The build copies the compiled React client into the executable Spring Boot JAR. If modifying code, launch the freshly built JAR. The root JAR in the complete ZIP is the packaged snapshot. For frontend hot reload run `npm run dev` inside frontend while Java is running and visit http://localhost:5173. Swagger UI is at http://127.0.0.1:8090/swagger-ui/index.html. The public connectivity endpoint is GET /api/v1/health.
 
-The GitHub Actions workflow in `.github/workflows/verify.yml` repeats the build and checks the packaged server when Actions is enabled. No deployment target or API keys are required.
+The GitHub Actions workflow in `.github/workflows/verify.yml` repeats the build and checks the packaged server when Actions is enabled. No deployment target or API keys are required. Pushing a version tag such as `v0.4.1` that matches the frontend and backend versions also creates a GitHub release. It contains the tested JAR in the complete ZIP, a separate source ZIP and SHA-256 checksums. Ordinary pushes and pull requests only run verification.
 
 Spring Data JPA reads student accounts. Spring JDBC handles session writes, owner-scoped domain queries and transactions. Flyway maintains six schema migrations. The browser never connects directly to SQL or Gemini.
 
