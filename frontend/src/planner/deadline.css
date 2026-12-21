@@ -1,0 +1,38 @@
+.pl-deadline {
+  display: grid;
+  gap: 16px;
+  padding: clamp(14px, 2.5cqi, 22px);
+  background: var(--panel);
+  border-radius: 14px;
+}
+.pl-deadline form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.pl-deadline .field, .pl-deadline > *, .pl-forecast dl > div { min-width: 0; }
+.pl-deadline form .btn { min-height: 46px; }
+.pl-forecast {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px;
+}
+.pl-forecast dl {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.pl-forecast dt { font-size: 13px; color: var(--secondary); }
+.pl-forecast dd { margin: 0; font-weight: 700; font-size: 16px; }
+.pl-forecast .pl-muted + p { color: var(--ink); margin-top: 8px; }
+.pl-forecast > .pl-row:not(:empty) { margin-top: 14px; }
+.pl-deadline .pl-apply { justify-self: end; }
+@container (max-width: 670px) {
+  .pl-deadline form, .pl-forecast dl { grid-template-columns: minmax(0, 1fr); }
+  .pl-forecast dl > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+  .pl-forecast dd { font-size: 14px; }
+  .pl-deadline .btn { width: 100%; }
+}

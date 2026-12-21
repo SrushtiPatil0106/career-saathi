@@ -91,37 +91,30 @@ final class Roadmap {
                 completed ? today : null,taskId,id);
     }
 
+    int remainingMinutes() {
+        return db.queryForObject("""
+                select coalesce(sum(minutes),0) from roadmap_task
+                where roadmap_id=? and completed_on is null
+                """, Integer.class, id);
+    }
+
     void schedule(Map<String,Object> result, Profile p, LocalDate today, int logged, boolean persist) {
         var tasks = tasks();
         int done = 0;
         var output = new ArrayList<Map<String,Object>>();
         var excluded = Set.copyOf(p.exams());
-        LocalDate day = today;
-        int left = Math.max(0,p.dailyMinutes() - logged);
-        LocalDate finish = null;
-        boolean first = true;
+        StudyCalendar calendar = new StudyCalendar(today, logged, p.exams());
+        int pendingMinutes = 0;
         for (Task t : tasks) {
             LocalDate start = t.completed;
             boolean ready = false;
             if (t.completed != null) {
                 done++;
             } else if (!p.paused()) {
-                // A long assignment can span several study days. Keep the start date on the task.
-                int work = t.minutes;
-                while (work > 0) {
-                    while (left == 0 || excluded.contains(day)) {
-                        day = day.plusDays(1);
-                        left = p.dailyMinutes();
-                    }
-                    if (start == null) start = day;
-                    int used = Math.min(work,left);
-                    work -= used;
-                    left -= used;
-                }
-                ready = first && start.equals(today);
+                start = calendar.dateForMinute(pendingMinutes + 1, p.dailyMinutes());
+                ready = pendingMinutes == 0 && start.equals(today);
                 if (ready) result.put("nextId",t.id.toString());
-                first = false;
-                finish = day;
+                pendingMinutes += t.minutes;
             }
             if (persist && !Objects.equals(start,t.scheduled))
                 db.update("update roadmap_task set scheduled_on=? where roadmap_id=? and id=?",start,id,t.id);
@@ -140,6 +133,7 @@ final class Roadmap {
         }
         result.put("tasks",output);
         result.put("progress",tasks.isEmpty() ? 100 : Math.round(100f * done / tasks.size()));
+        LocalDate finish = pendingMinutes == 0 ? null : calendar.dateForMinute(pendingMinutes, p.dailyMinutes());
         if (finish != null) result.put("finish",finish.toString());
         if (tasks.isEmpty()) result.put("warning","Your reported skills meet every requirement. No catch-up tasks are needed.");
         else if (done < tasks.size()) {

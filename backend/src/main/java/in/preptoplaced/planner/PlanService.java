@@ -107,13 +107,42 @@ public class PlanService {
         return view(user,true);
     }
 
+    private int loggedOn(UUID user, LocalDate date) {
+        return db.queryForObject("""
+                select coalesce(sum(minutes),0) from learning_activity where user_id=? and occurred_on=?
+                """,Integer.class,user,date);
+    }
+
+    private void validateTarget(ScheduleChange change, LocalDate today) {
+        if (change.targetDate().isBefore(today) || change.targetDate().getYear() > 9999)
+            throw new ResponseStatusException(BAD_REQUEST,"Choose a target date from today onwards.");
+    }
+
+    @Transactional(readOnly = true)
+    public SchedulePreview preview(UUID user, ScheduleChange change) {
+        LocalDate date = today();
+        validateTarget(change, date);
+        Roadmap roadmap = new Roadmap(db, user, requireProfile(user));
+        Profile current = profile(user);
+        StudyCalendar calendar = new StudyCalendar(date, loggedOn(user, date), current.exams());
+        return calendar.preview(change, roadmap.remainingMinutes(), current.paused());
+    }
+
+    public Map<String,Object> updateSchedule(UUID user, ScheduleChange change) {
+        lock(user);
+        requireProfile(user);
+        validateTarget(change, today());
+        // A timing change must not overwrite newer skills, exams or a pause from another tab.
+        db.update("update student_profile set daily_minutes=?, target_date=? where user_id=?",
+                change.dailyMinutes(), change.targetDate(), user);
+        return view(user, true);
+    }
+
     public Map<String,Object> activity(UUID user, int minutes) {
         lock(user);
         requireProfile(user);
         LocalDate date = today();
-        int alreadyLogged = db.queryForObject("""
-                select coalesce(sum(minutes),0) from learning_activity where user_id=? and occurred_on=?
-                """,Integer.class,user,date);
+        int alreadyLogged = loggedOn(user, date);
         if (minutes < 1 || minutes > 1440 - alreadyLogged)
             throw new ResponseStatusException(BAD_REQUEST,"Daily activity must fit within 24 hours.");
         db.update("insert into learning_activity values (?,?,?,?)",UUID.randomUUID(),user,date,minutes);

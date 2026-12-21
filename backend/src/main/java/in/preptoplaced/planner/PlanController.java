@@ -1,5 +1,6 @@
 package in.preptoplaced.planner;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.web.bind.annotation.*;
@@ -24,6 +25,19 @@ public class PlanController {
     @GetMapping("/plan")
     public Map<String,Object> plan(Principal student) {
         return plans.snapshot(UUID.fromString(student.getName()));
+    }
+
+    @Operation(summary = "Check a deadline without saving changes",
+            description = "Uses unfinished tasks, logged study time and exam dates. Assumes a paused plan resumes today.")
+    @PostMapping("/plan/preview")
+    public SchedulePreview preview(Principal student, @Valid @RequestBody ScheduleChange change) {
+        return plans.preview(UUID.fromString(student.getName()), change);
+    }
+
+    @Operation(summary = "Apply daily minutes and target date while preserving exam dates, pause and progress")
+    @PutMapping("/plan/schedule")
+    public Map<String,Object> updateSchedule(Principal student, @Valid @RequestBody ScheduleChange change) {
+        return plans.updateSchedule(UUID.fromString(student.getName()), change);
     }
 
     @PutMapping("/profile")

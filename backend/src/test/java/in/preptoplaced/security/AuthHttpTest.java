@@ -1,5 +1,7 @@
 package in.preptoplaced.security;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -79,6 +81,45 @@ class AuthHttpTest {
                 .isZero();
         assertThat(db.sql("SELECT COUNT(*) FROM app_user WHERE id=?").param(userId).query(Long.class).single())
                 .isZero();
+    }
+
+    @Test
+    void previewAndApplyRequireAnOwnerAndValidateTiming() throws Exception {
+        var target = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(5);
+        String change = """
+                {"dailyMinutes":87,"targetDate":"%s"}
+                """.formatted(target);
+        var login = send("POST", "/auth/register", """
+                {"email":"schedule-%s@example.org","password":"Example@1234"}
+                """.formatted(UUID.randomUUID()), null);
+        String token = json.readTree(login.body()).path("token").asString();
+        for (String path : new String[]{"/plan/preview", "/plan/schedule"}) {
+            String method = path.endsWith("preview") ? "POST" : "PUT";
+            assertThat(send(method, path, change, null).statusCode()).isEqualTo(401);
+            assertThat(send(method, path, change, token).statusCode()).isEqualTo(409);
+            for (int invalid : new int[]{14, 721}) {
+                assertThat(send(method, path, change.replace(":87,", ":" + invalid + ","), token).statusCode())
+                        .isEqualTo(400);
+            }
+            assertThat(send(method, path, "{}", token).statusCode()).isEqualTo(400);
+        }
+        var initial = send("PUT", "/profile", """
+                {"fullName":"Asha","degree":"B.Tech","branch":"CS","year":2,"skills":{"Java":2},
+                "interests":[],"preferred":["Java Backend Developer"],"dailyMinutes":30,"goals":"",
+                "targetDate":"%s","exams":[],"paused":false}
+                """.formatted(target), token);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        var preview = send("POST", "/plan/preview", change, token);
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.body()).doesNotContain("Asha", "password", "email");
+        var report = json.readTree(preview.body());
+        assertThat(report.path("targetDate").asString()).isEqualTo(target.toString());
+        assertThat(report.path("capacityMinutes").asInt()).isEqualTo(6 * 87);
+        assertThat(json.readTree(send("GET", "/plan", null, token).body())).isEqualTo(json.readTree(initial.body()));
+        var applied = send("PUT", "/plan/schedule", change, token);
+        assertThat(applied.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(applied.body()).path("finish")).isEqualTo(report.path("finish"));
+        assertThat(json.readTree(applied.body()).at("/profile/dailyMinutes").asInt()).isEqualTo(87);
     }
 
     @Test

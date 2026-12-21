@@ -102,4 +102,51 @@ class PlanServiceTest {
         assertEquals(Map.of("date",today.toString(),"minutes",60),((List<?>)logged.get("week")).getLast());
         assertThrows(ResponseStatusException.class,() -> service.activity(student,1440));
     }
+
+    @Test
+    void deadlinePreviewDoesNotWriteAndApplyingItOnlyChangesTheOwnersTiming() {
+        var proposed = new ScheduleChange(87, today.plusDays(6));
+        assertEquals(409, assertThrows(ResponseStatusException.class,
+                () -> service.preview(student, proposed)).getStatusCode().value());
+        service.save(other, profile(90, false, List.of()));
+        var first = service.save(student, profile(45, false, List.of(today.plusDays(1))));
+        service.complete(student, UUID.fromString((String) first.get("nextId")), true);
+        var before = service.activity(student, 24);
+        var otherBefore = service.snapshot(other);
+        var storedBefore = db.queryForList("select * from roadmap_task order by id");
+        var trial = service.preview(student, proposed);
+        assertEquals(24, trial.loggedToday());
+        assertEquals(1, trial.examDays());
+        assertEquals(6 * 87 - 24, trial.capacityMinutes());
+        assertEquals(tasks(before).stream().filter(t -> !(boolean)t.get("completed"))
+                .mapToInt(t -> (int)t.get("minutes")).sum(), trial.remainingMinutes());
+        assertEquals(before, service.snapshot(student));
+        assertEquals(storedBefore, db.queryForList("select * from roadmap_task order by id"));
+        var saved = service.updateSchedule(student, proposed);
+        assertEquals(trial.finish().toString(), saved.get("finish"));
+        assertEquals(saved, service.snapshot(student));
+        assertEquals(tasks(before).getFirst(), tasks(saved).getFirst());
+        assertEquals(before.get("progress"), saved.get("progress"));
+        assertEquals(before.get("week"), saved.get("week"));
+        assertEquals(otherBefore, service.snapshot(other));
+        var expectedProfile = new HashMap<>(profile(45, false, List.of(today.plusDays(1))).asMap());
+        expectedProfile.put("dailyMinutes", 87);
+        expectedProfile.put("targetDate", proposed.targetDate().toString());
+        assertEquals(expectedProfile, saved.get("profile"));
+    }
+
+    @Test
+    void applyingDailyMinutesDoesNotUnpauseOrReplaceExams() {
+        service.save(student, profile(60, true, List.of(today)));
+        var trial = new ScheduleChange(120, today.plusDays(5));
+        assertNotNull(service.preview(student, trial).finish());
+        var saved = service.updateSchedule(student, trial);
+        assertNull(saved.get("finish"));
+        assertNull(saved.get("nextId"));
+        assertEquals(true, ((Map<?,?>)saved.get("profile")).get("paused"));
+        assertEquals(List.of(today.toString()), ((Map<?,?>)saved.get("profile")).get("exams"));
+        assertThrows(ResponseStatusException.class, () -> service.updateSchedule(student,
+                new ScheduleChange(60, today.minusDays(1))));
+        assertEquals(saved, service.snapshot(student));
+    }
 }

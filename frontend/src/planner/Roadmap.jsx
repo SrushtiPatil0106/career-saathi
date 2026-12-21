@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, ListChecks,
+  ArrowUpRight, CalendarDays, CalendarCheck, Check, ChevronLeft, ChevronRight, Clock3, ListChecks,
   LockKeyhole, Pause, Play, Settings2, Target,
 } from 'lucide-react'
+import DeadlineCheck from './DeadlineCheck'
 import { duration, formatDay, indiaToday, Meter, NoPath, plusDays, useSave } from './common'
 
 function distinctSkills(tasks) {
@@ -59,6 +60,8 @@ function Task({ task, isNext, busy, toggle }) {
 }
 
 export function Roadmap({ plan, go, update }) {
+  const [checking, setChecking] = useState(false)
+  const checkButton = useRef(null)
   const [pickedWeek, setPickedWeek] = useState('')
   const [filter, setFilter] = useState('All tasks')
   const [message, setMessage] = useState('')
@@ -85,7 +88,18 @@ export function Roadmap({ plan, go, update }) {
     setError('')
   }
 
+  function applySchedule(settings) {
+    setMessage('')
+    save('/plan/schedule', settings, () => {
+      select('')
+      setChecking(false)
+      setMessage('Schedule saved. ' + (profile.paused ? 'Your schedule remains paused.' : 'Your task dates have been updated.'))
+      requestAnimationFrame(() => checkButton.current?.focus())
+    })
+  }
+
   function changePause() {
+    setChecking(false)
     setMessage('')
     save('/profile', { ...profile, paused: !profile.paused }, () => {
       select('')
@@ -94,6 +108,7 @@ export function Roadmap({ plan, go, update }) {
   }
 
   function toggle(task) {
+    setChecking(false)
     setMessage('')
     save('/tasks/' + task.id, { completed: !task.completed }, () => {
       setMessage(task.completed ? 'Task reopened.' : 'Task completed. Your progress is saved.')
@@ -124,13 +139,21 @@ export function Roadmap({ plan, go, update }) {
         <span><Clock3 /> Daily budget <b>{duration(profile.dailyMinutes)}</b></span>
         <span><Target /> Target <b>{formatDay(profile.targetDate)}</b></span>
         <span><CalendarDays /> Estimated finish <b>{finish ? formatDay(finish) : tasks.length && tasks.length === done ? 'Complete' : 'Unscheduled'}</b></span>
+        {done < tasks.length && <button ref={checkButton} className="text-link" disabled={busy}
+          aria-expanded={checking} aria-controls="deadline-panel"
+          onClick={() => { setChecking(!checking); setError(''); setMessage('') }}>
+          <CalendarCheck size={16} /> {checking ? 'Close deadline check' : 'Check deadline'}
+        </button>}
       </div>
       {warning && <div className="notice">{warning}</div>}
       {profile.paused ? <p>Your schedule is paused. Resume to assign dates to the remaining work.</p>
         : profile.exams.includes(today) ? <p>You have an exam today. Take this day off.</p>
         : tasks.length > 0 && done === tasks.length ? <p className="pl-success">All tasks completed. Review your skill ratings in your profile.</p>
         : <p>Complete tasks in order. Dates show when to start each task, which can take more than one day.
-          Adjust your hours and exam dates under Study time in your profile.</p>}
+          Adjust exam dates under Study time in your profile.</p>}
+      <div id="deadline-panel" hidden={!checking}>
+        {checking && <DeadlineCheck profile={profile} today={today} saving={busy} onApply={applySchedule} />}
+      </div>
     </div>
     {error && <div className="error" role="alert">{error}</div>}
     {message && <span className="pl-success" role="status">{message}</span>}

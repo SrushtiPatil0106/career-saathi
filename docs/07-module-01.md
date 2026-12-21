@@ -27,7 +27,7 @@ In terminal A on macOS, Linux or Git Bash, run the following.
 ```sh
 cd backend
 ./mvnw clean verify
-java -jar target/preptoplaced-0.4.1.jar
+java -jar target/preptoplaced-0.5.0.jar
 ```
 
 For Windows PowerShell use these commands.
@@ -35,7 +35,7 @@ For Windows PowerShell use these commands.
 ```powershell
 cd backend
 .\mvnw.cmd clean verify
-java -jar target/preptoplaced-0.4.1.jar
+java -jar target/preptoplaced-0.5.0.jar
 ```
 
 Expect four passing tests, BUILD SUCCESS and then a log saying Spring started on 8090. Leave that terminal running. After editing Java, rebuild and rerun the JAR or use `./mvnw spring-boot:run` for development. Never start both at once on the same port.
@@ -127,7 +127,7 @@ The tests mock the browser's API boundary so the frontend suite can run even if 
 | Wrapper permission denied | In backend run `chmod +x mvnw` on Unix. Verify that the hidden .mvn directory was extracted. |
 | Release 21 not supported or compiler missing | Compare `javac -version` with `./mvnw -v`. Point JAVA_HOME to the JDK 21 directory and reopen the terminal. |
 | Dependency download fails | Check network access to Maven Central and the npm registry. Configure the approved proxy and trusted CA for each tool when needed. Keep certificate checks on. |
-| Java port occupied | Run `java -jar target/preptoplaced-0.4.1.jar --server.port=8091`. In frontend create `.env.local` containing `API_TARGET=http://127.0.0.1:8091` and restart Vite. |
+| Java port occupied | Run `java -jar target/preptoplaced-0.5.0.jar --server.port=8091`. In frontend create `.env.local` containing `API_TARGET=http://127.0.0.1:8091` and restart Vite. |
 | Vite port occupied | Use `npm run dev -- --port 5174` and open port 5174. |
 | API unavailable but the page loads | Check the direct Java URL first, then the same path on Vite. If only Vite fails, check API_TARGET, restart Vite and retry. If both work, inspect the returned service name and status. |
 | Node engine or native binding error | Select Node 24 LTS, check your architecture and run `npm ci` inside frontend. Do not copy node_modules across machines. |
