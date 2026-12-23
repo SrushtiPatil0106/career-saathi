@@ -68,3 +68,17 @@ it('sends only the approved revision as the review part',async () => {
   expect(JSON.parse(text)).toEqual({career:role,excerpt:'Java'})
   expect(screen.queryByRole('textbox')).toBeNull()
 })
+
+it('offers the original line in memory without starting an interview or passing review consent',async () => {
+  const user = userEvent.setup()
+  const go = vi.fn()
+  const bullet = 'I worked on a Java library application.'
+  api.get.mockResolvedValue({data:[]})
+  api.post.mockResolvedValueOnce({data:{...report,practiceLines:[bullet]}})
+  const {container} = render(<Resume plan={{selected:role}} go={go}/>)
+  await user.upload(container.querySelector('input[type=file]'),file('cv.pdf'))
+  await user.click(screen.getByRole('button',{name:'Analyse résumé'}))
+  await user.click(await screen.findByRole('button',{name:'Practise this line'}))
+  expect(go).toHaveBeenCalledWith('interview',{bullet})
+  expect(api.post.mock.calls.at(-1)[0]).toEqual('/placement/resume')
+})

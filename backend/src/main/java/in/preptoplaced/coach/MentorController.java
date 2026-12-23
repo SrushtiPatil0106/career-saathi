@@ -7,6 +7,7 @@ import in.preptoplaced.planner.PlanService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -41,20 +42,49 @@ public class MentorController {
     @GetMapping
     List<Exchange> history(Principal principal) {
         UUID owner = UUID.fromString(principal.getName());
+        return recent(owner, owner);
+    }
+
+    @GetMapping("/sessions/{id}")
+    List<Exchange> conversation(Principal principal, @PathVariable UUID id) {
+        UUID owner = UUID.fromString(principal.getName());
+        requireSession(owner,id);
+        return recent(owner,id);
+    }
+
+    private void requireSession(UUID owner, UUID session) {
+        if (db.queryForList("SELECT id FROM coach_session WHERE owner_id=? AND id=?", UUID.class, owner, session).isEmpty())
+            throw new ResponseStatusException(NOT_FOUND, "Conversation not found.");
+    }
+
+    private List<Exchange> recent(UUID owner, UUID session) {
         return db.query("""
-                SELECT id,encrypted_exchange FROM coach_exchange WHERE owner_id=?
+                SELECT id,encrypted_exchange FROM coach_exchange WHERE owner_id=? AND session_id=?
                 ORDER BY created_at DESC,id DESC LIMIT 50
                 """, (rs,n) -> vault.open(owner+"/chat/"+rs.getString(1).toLowerCase(Locale.ROOT),
-                rs.getString(2),Exchange.class),owner).reversed();
+                rs.getString(2),Exchange.class),owner,session).reversed();
     }
 
     @PostMapping
     @ResponseStatus(CREATED)
     Exchange ask(Principal principal, @RequestBody @Valid ChatInput input) {
-        UUID owner = UUID.fromString(principal.getName()), id = UUID.randomUUID();
+        UUID owner = UUID.fromString(principal.getName());
+        return respond(owner,owner,input);
+    }
+
+    @PostMapping("/sessions/{id}")
+    @ResponseStatus(CREATED)
+    Exchange askIn(Principal principal, @PathVariable UUID id, @RequestBody @Valid ChatInput input) {
+        UUID owner = UUID.fromString(principal.getName());
+        requireSession(owner,id);
+        return respond(owner,id,input);
+    }
+
+    private Exchange respond(UUID owner, UUID session, ChatInput input) {
+        UUID id = UUID.randomUUID();
         StudentContext s = StudentContext.from(plans.context(owner));
         String question = input.question().strip();
-        var recent = history(principal);
+        var recent = recent(owner,session);
         boolean followUp = !recent.isEmpty() && question.toLowerCase(Locale.ROOT).matches(
                 "^(why|what else|tell me more|explain|how so|more|give me an example|what about that)[?.! ]*$");
         String topic = followUp ? recent.getLast().question() : question;
@@ -83,8 +113,12 @@ public class MentorController {
         String content = answer.isPresent() ? answer.get().answer() : local(s,topic,docs,followUp);
         var reply = new Exchange(id,question,content,sources,answer.isPresent() ? "GEMINI" : "RULE_BASED",
                 Instant.now(),approved,retrieval.mode(),answer.map(GuidanceAi.Reply::tool).orElse(null));
-        db.update("INSERT INTO coach_exchange(id,owner_id,encrypted_exchange,opted_in) VALUES(?,?,?,?)",
-                id,owner,vault.seal(owner+"/chat/"+id,reply),approved);
+        // An external request may finish after the student has deleted this conversation.
+        int saved = db.update("""
+                INSERT INTO coach_exchange(id,owner_id,session_id,encrypted_exchange,opted_in)
+                SELECT ?,owner_id,id,?,? FROM coach_session WHERE owner_id=? AND id=?
+                """,id,vault.seal(owner+"/chat/"+id,reply),approved,owner,session);
+        if (saved == 0) throw new ResponseStatusException(NOT_FOUND,"Conversation not found.");
         return reply;
     }
 
@@ -117,7 +151,8 @@ public class MentorController {
                     + s.focusTask();
         }
         if (followUp) answer += " To go further, explain " + focus + " in three sentences and walk through a concrete example.";
-        if (!docs.isEmpty()) answer += "\n\n" + docs.getFirst().get("title") + " — " + docs.getFirst().get("text");
+        if (!docs.isEmpty() && !answer.contains(docs.getFirst().get("text")))
+            answer += "\n\n" + docs.getFirst().get("title") + " — " + docs.getFirst().get("text");
         return answer;
     }
 
@@ -129,6 +164,6 @@ public class MentorController {
     @DeleteMapping
     @ResponseStatus(NO_CONTENT)
     void clear(Principal principal) {
-        db.update("DELETE FROM coach_exchange WHERE owner_id=?",UUID.fromString(principal.getName()));
+        db.update("DELETE FROM coach_exchange WHERE owner_id=? AND session_id=owner_id",UUID.fromString(principal.getName()));
     }
 }

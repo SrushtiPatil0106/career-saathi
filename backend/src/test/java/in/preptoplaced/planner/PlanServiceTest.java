@@ -27,7 +27,8 @@ class PlanServiceTest {
         var source = new DriverManagerDataSource(
                 "jdbc:h2:mem:plan-" + student + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "sa", "");
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__accounts.sql"),
-                new ClassPathResource("db/migration/V2__planner.sql")).execute(source);
+                new ClassPathResource("db/migration/V2__planner.sql"),
+                new ClassPathResource("db/migration/V8__task_practice.sql")).execute(source);
         db = new JdbcTemplate(source);
         service = new PlanService(db);
         for (UUID user : List.of(student,other)) {
@@ -56,6 +57,9 @@ class PlanServiceTest {
         assertEquals(List.of("Java"),selected.get("learned"));
         assertEquals(List.of("SQL"),selected.get("learning"));
         assertEquals(17,selected.get("coverage"));
+        assertEquals(Math.ceilDiv((int)selected.get("minutes"), 60),selected.get("studyDays"));
+        assertTrue(selected.get("practiceTip").toString().contains("internship"));
+        assertTrue(selected.get("exercise").toString().contains("merge conflict"));
         assertEquals(tasks(view).stream().mapToInt(t -> (int)t.get("minutes")).sum(),selected.get("minutes"));
         assertEquals(3,db.queryForObject("select count(*) from career_recommendation",Integer.class));
     }
@@ -148,5 +152,61 @@ class PlanServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.updateSchedule(student,
                 new ScheduleChange(60, today.minusDays(1))));
         assertEquals(saved, service.snapshot(student));
+    }
+
+    @Test
+    void partialPracticeUpdatesActivityForecastAndTheNextStudyBlockTogether() {
+        var before = service.save(student,profile(20,false,List.of(today.plusDays(1))));
+        var first = UUID.fromString((String)before.get("nextId"));
+        var trial = new ScheduleChange(20, today.plusDays(8));
+        int initialWork = service.preview(student,trial).remainingMinutes();
+        assertEquals(List.of(new StudyCalendar.Session(today,20),new StudyCalendar.Session(today.plusDays(2),10)),
+                tasks(before).getFirst().get("sessions"));
+        var entry = new TaskPractice(today,12,30);
+        var partial = service.practise(student,first,entry);
+        assertEquals(partial,service.snapshot(student));
+        var forecast = service.preview(student,trial);
+        assertEquals(initialWork - 12, forecast.remainingMinutes());
+        assertEquals(12, forecast.loggedToday());
+        assertEquals(before.get("finish"),partial.get("finish"));
+        assertEquals(18,tasks(partial).getFirst().get("remainingMinutes"));
+        assertEquals(8,((Map<?,?>)service.context(student).get("nextTask")).get("minutes"));
+        assertEquals(409,assertThrows(ResponseStatusException.class,
+                () -> service.practise(student,first,entry)).getStatusCode().value());
+        assertEquals(partial,service.snapshot(student));
+        var paused = service.save(student,profile(40,true,List.of()));
+        assertEquals(List.of(),tasks(paused).getFirst().get("sessions"));
+        assertEquals(18,tasks(paused).getFirst().get("remainingMinutes"));
+        assertThrows(ResponseStatusException.class, () -> service.practise(student,first,new TaskPractice(today,18,18)));
+        service.save(student,profile(40,false,List.of()));
+        var done = service.practise(student,first,new TaskPractice(today,18,18));
+        assertEquals(true,tasks(done).getFirst().get("completed"));
+        assertEquals(0,tasks(done).getFirst().get("remainingMinutes"));
+        assertEquals(30,service.preview(student,trial).loggedToday());
+        var reopened = service.complete(student,first,false);
+        assertEquals(18,tasks(reopened).getFirst().get("remainingMinutes"));
+        assertEquals(done.get("week"),reopened.get("week"));
+    }
+
+    @Test
+    void practiceRequiresTheOwnersNextTaskAndAvailableTimeToday() {
+        var plan = service.save(student,profile(15,false,List.of()));
+        service.save(other,profile(15,false,List.of()));
+        UUID first = UUID.fromString((String)plan.get("nextId"));
+        UUID second = UUID.fromString((String)tasks(plan).get(1).get("id"));
+        var valid = new TaskPractice(today,15,30);
+        assertEquals(404,assertThrows(ResponseStatusException.class,
+                () -> service.practise(other,first,valid)).getStatusCode().value());
+        assertThrows(ResponseStatusException.class,() -> service.practise(student,second,valid));
+        assertThrows(ResponseStatusException.class,() -> service.practise(student,first,new TaskPractice(today,16,30)));
+        assertThrows(ResponseStatusException.class,() -> service.practise(student,first,new TaskPractice(today.minusDays(1),15,30)));
+        service.save(student,profile(15,false,List.of(today)));
+        assertThrows(ResponseStatusException.class, () -> service.practise(student,first,valid));
+        assertEquals(0,db.queryForObject("select count(*) from learning_activity",Integer.class));
+        service.save(student,profile(15,false,List.of()));
+        var after = service.practise(student,first,valid);
+        assertNull(after.get("nextId"));
+        assertEquals(today.plusDays(1).toString(),tasks(after).getFirst().get("date"));
+        assertThrows(ResponseStatusException.class, () -> service.practise(student,first,new TaskPractice(today,15,15)));
     }
 }

@@ -1,6 +1,7 @@
 package in.preptoplaced.placement;
 
 import java.util.Map;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,6 +28,20 @@ final class ResumePrivacy {
             clean = clean.replaceAll(match, "[name]");
         }
         return clean;
+    }
+
+    // Return only candidate lines verbatim. The student must choose and review one
+    // before an interview is created. Nothing here is stored or sent to a model.
+    private static final Pattern ACTION = Pattern.compile(
+            "(?i)^(?:I )?(?:built|created|designed|deployed|developed|implemented|tested|analysed|analyzed|"
+            + "maintained|worked on|contributed to|automated|wrote|led|managed|documented|fixed)\\b");
+
+    static List<String> practiceLines(String text, Map<String,Object> plan) {
+        return text.lines().map(String::strip)
+                .map(line -> line.replaceFirst("^[•*–-]\\s*", ""))
+                .filter(line -> line.length() >= 15 && line.length() <= 400)
+                .filter(line -> ACTION.matcher(line).find() && !line.contains("@") && mask(line,plan).equals(line))
+                .distinct().limit(4).toList();
     }
 
     static Preview preview(String text, String career, Map<String,Object> plan) {

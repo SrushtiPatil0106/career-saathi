@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import api from '../api/client'
 import './placement.css'
+import JobChecklist, { samplePosting } from './JobChecklist'
 
 function message(error) {
   return error.response?.data?.detail || error.response?.data?.message ||
@@ -35,24 +36,38 @@ function ModelNote({ result, requested }) {
   return requested ? <p className="notice">Gemini is unavailable. These suggestions use local rules.</p> : null
 }
 
-function SummaryHistory({ kind, refresh }) {
+function SummaryHistory({ kind, openPlan, onRemove, disabled }) {
   const [records, setRecords] = useState([])
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState('')
 
+  const [more, setMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [request, setRequest] = useState({ offset: 0 })
+
   useEffect(() => {
     const abort = new AbortController()
-    api.get('/placement/history/' + kind, { signal: abort.signal })
-      .then(({ data }) => { setRecords(data); setError('') })
+    setLoading(true)
+    const { offset } = request
+    api.get('/placement/history/' + kind, { signal: abort.signal, params: {offset} })
+      .then(({ data }) => {
+        if (abort.signal.aborted) return
+        setRecords(prior => offset ? [...new Map([...prior, ...data].map(item => [item.id, item])).values()] : data)
+        setMore(data.length === 10)
+        setError('')
+      })
       .catch(error => { if (!abort.signal.aborted) setError(message(error)) })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false) })
     return () => abort.abort()
-  }, [kind, refresh])
+  }, [kind, request])
 
   async function remove(id) {
+    if (kind === 'job' && !window.confirm('Delete this comparison and its saved preparation plan?')) return
     setRemoving(id)
     try {
       await api.delete('/placement/history/' + id)
       setRecords(records => records.filter(item => item.id !== id))
+      if (kind === 'job') onRemove(id)
       setError('')
     } catch (error) { setError(message(error)) }
     finally { setRemoving('') }
@@ -60,9 +75,12 @@ function SummaryHistory({ kind, refresh }) {
   return (
     <section className="panel pl-history">
       <h3><History size={19} /> Recent comparisons</h3>
-      <p>Only your last ten comparisons appear here. We keep skill names and review details, never your original {kind === 'job' ? 'job posting' : 'file or résumé text'}.</p>
+      <p>{kind === 'job' ?
+        'We save skill matches, preparation progress and review details. Your posting stays out of history.' :
+        'We keep skill names and review details, never your original file or résumé text.'}</p>
       {error && <div role="alert" className="error">{error}</div>}
-      {!error && records.length === 0 && <p className="pl-empty">Your first comparison will appear here.</p>}
+      {loading && <p role="status">Loading comparisons…</p>}
+      {!loading && !error && records.length === 0 && <p className="pl-empty">Your first comparison will appear here.</p>}
       {records.map(item => (
         <div key={item.id} className="pl-row">
           <details className="grow">
@@ -74,11 +92,19 @@ function SummaryHistory({ kind, refresh }) {
             <Chips items={item.found} tone="met" />
             <h4>{kind === 'job' ? 'Missing from your profile' : 'Role skills not found'}</h4>
             <Chips items={item.gaps} />
+            {kind === 'job' && item.hasPlan &&
+              <button type="button" className="btn alt mt-4" disabled={disabled || !!removing} onClick={() => openPlan(item.id)}>
+                Open preparation plan <ArrowRight size={16} />
+              </button>}
           </details>
           <button className="pl-remove" aria-label={'Delete comparison from ' + new Date(item.createdAt).toLocaleString('en-IN')}
-            disabled={!!removing} onClick={() => remove(item.id)}><Trash2 size={17} /></button>
+            disabled={!!removing || disabled || loading} onClick={() => remove(item.id)}><Trash2 size={17} /></button>
         </div>
       ))}
+      {(more || error) && <button className="text-link mt-4" disabled={disabled || !!removing || loading}
+        onClick={() => setRequest({ offset: error ? 0 : records.length })}>
+        {error ? 'Reload comparisons' : 'Show older comparisons'}
+      </button>}
     </section>
   )
 }
@@ -104,22 +130,23 @@ function ResumeFindings({ comparison }) {
   </>
 }
 
-function JobFindings({ comparison, minutes }) {
+function JobFindings({ comparison }) {
   return <>
     <h4>Required skills</h4><Chips items={comparison.mandatory} />
     <h4>Preferred skills</h4><Chips items={comparison.preferred} />
     <h4>Other skills mentioned</h4><Chips items={comparison.mentioned} />
     <h4>Also in your profile</h4><Chips items={comparison.found} tone="met" />
     <h4>Missing from your profile</h4><Chips items={comparison.gaps} />
-    <h4>Preparation plan</h4>
-    <p>Use your {minutes} minutes a day to work through these exercises. Check the expected proficiency with the employer.</p>
-    <Lines items={comparison.preparation} ordered />
+    {comparison.preparation.length > comparison.gaps.length && <>
+      <h4>Before your interview</h4>
+      <Lines items={comparison.preparation.slice(comparison.gaps.length)} />
+    </>}
     {['qualifications', 'experience', 'responsibilities'].map(field =>
       <div key={field}><h4 className="capitalize">{field}</h4><Lines items={comparison[field]} /></div>)}
   </>
 }
 
-function Analyser({ kind, plan }) {
+function Analyser({ kind, plan, go }) {
   const isPdf = kind === 'resume'
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -132,6 +159,18 @@ function Analyser({ kind, plan }) {
   const [busy, setBusy] = useState(false)
   const [refresh, setRefresh] = useState(0)
   const heading = useRef(null)
+  const [changingPlan, setChangingPlan] = useState(false)
+
+  async function openPlan(id) {
+    setChangingPlan(true)
+    setError('')
+    try {
+      const { data } = await api.get('/placement/job/' + id + '/plan')
+      setResult({ plan: data })
+      requestAnimationFrame(() => heading.current?.focus())
+    } catch (error) { setError(message(error)) }
+    finally { setChangingPlan(false) }
+  }
 
   function choose(next) {
     if (busy || reading || !next) return
@@ -189,7 +228,7 @@ function Analyser({ kind, plan }) {
     finally { setBusy(false) }
   }
 
-  const disabled = busy || reading || (isPdf ? !file || (consent && !preview?.excerpt.trim()) : description.trim().length < 20)
+  const disabled = busy || reading || changingPlan || (isPdf ? !file || (consent && !preview?.excerpt.trim()) : description.trim().length < 20)
   return (
     <div className="placement pl-layout">
       <div className="grid gap-5 min-w-0">
@@ -214,12 +253,16 @@ function Analyser({ kind, plan }) {
               Job description
               <textarea rows={8} value={description} required minLength={20} maxLength={12000}
                 placeholder="Paste the role, skills, qualifications and responsibilities…"
-                disabled={busy} onChange={event => {
+                disabled={busy || changingPlan} onChange={event => {
                   setDescription(event.target.value); setConsent(false); setResult(null)
                 }} />
               <small>{description.length.toLocaleString('en-IN')} / 12,000 characters · minimum 20</small>
             </label>
           )}
+          {!isPdf && !description && <button type="button" className="text-link mt-2" disabled={busy || changingPlan}
+            onClick={() => { setDescription(samplePosting); setConsent(false); setResult(null); setError('') }}>
+            Try a sample posting
+          </button>}
           {isPdf && preview && <div className="mt-5">
             <label className="field">Text for Gemini
               <textarea ref={editor} value={preview.excerpt} rows={7} maxLength={6000} disabled={busy}
@@ -257,14 +300,38 @@ function Analyser({ kind, plan }) {
         </form>
         {result &&
           <section className="panel">
-            <h3 ref={heading} tabIndex={-1}><Check size={19} /> Comparison results</h3>
-            <p>Rule-based analysis checks keywords and headings. Verify all matches against the original.</p>
-            {isPdf ? <ResumeFindings comparison={result.comparison} /> :
-              <JobFindings comparison={result.comparison} minutes={plan.profile.dailyMinutes} />}
-            <ModelNote result={result} requested={result.requested} />
+            <h3 ref={heading} tabIndex={-1}><Check size={19} /> {result.comparison ? 'Comparison results' : 'Saved preparation plan'}</h3>
+            {!isPdf && result.plan?.tasks.length > 0 && <JobChecklist key={result.plan.id}
+              plan={result.plan} disabled={changingPlan} onBusy={setChangingPlan}
+              onSave={updated => setResult(current => current?.plan?.id === updated.id ? { ...current, plan: updated } : current)} />}
+            {result.comparison && <>
+              <p>Rule-based analysis checks keywords and headings. Verify all matches against the original.</p>
+              {isPdf ? <ResumeFindings comparison={result.comparison} /> :
+                <JobFindings comparison={result.comparison} />}
+              <ModelNote result={result} requested={result.requested} />
+              {isPdf && <div className="mt-5">
+                <h4>Practise a résumé question</h4>
+                {result.practiceLines?.length ? <>
+                  <p>Choose one original line. Check for private details and edit it before starting the interview.
+                    Your permission for résumé feedback ends here.</p>
+                  {result.practiceLines.map(line=><div key={line} className="pl-edit">
+                    <p>{line}</p>
+                    <button className="text-link mt-2" type="button" onClick={()=>go('interview',{bullet:line})}>
+                      Practise this line <ArrowRight size={15}/>
+                    </button>
+                  </div>)}
+                </> : <>
+                  <p>We couldn’t pick a clear action line from the document. Enter one example of your work in the interview form.</p>
+                  <button className="text-link mt-2" type="button" onClick={()=>go('interview',{bullet:''})}>
+                    Enter my own line <ArrowRight size={15}/>
+                  </button>
+                </>}
+              </div>}
+            </>}
           </section>}
       </div>
-      <SummaryHistory kind={kind} refresh={refresh} />
+      <SummaryHistory key={refresh} kind={kind} openPlan={openPlan} disabled={busy || changingPlan}
+        onRemove={id => setResult(current => current?.plan?.id === id ? null : current)} />
     </div>
   )
 }

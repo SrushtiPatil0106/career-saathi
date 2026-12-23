@@ -66,10 +66,32 @@ final class Curriculum {
                 + learned.size() + " of " + path.required.size() + " requirements met. "
                 + path.required.keySet().stream().filter(s -> !learned.contains(s)).findFirst()
                     .map(s -> "Prioritise " + s + ".").orElse("Apply your skills in a portfolio project.");
+        String focus = path.required.keySet().stream().filter(s -> !learned.contains(s))
+                .findFirst().orElseGet(() -> path.required.keySet().iterator().next());
+        int studyDays = student == null ? 0 : Math.ceilDiv(minutes,student.dailyMinutes());
         return new Match(path,points,Map.ofEntries(
+                entry("studyDays", studyDays),
+                entry("exercise", skills.get(focus).exercise()),
+                entry("practiceTip", practiceTip(student)),
                 entry("name",path.name),entry("description",path.description),entry("interests",path.interests),
                 entry("required",path.required),entry("additional",path.additional),entry("learned",learned),
                 entry("learning",learning),entry("missing",missing),entry("coverage",coverage),
                 entry("minutes",minutes),entry("reason",reason)));
+    }
+
+    // Use the student's stage and intent for advice only. Neither the academic
+    // programme nor free-form goals should become a proxy for skill coverage.
+    private String practiceTip(Profile student) {
+        if (student == null) return "";
+        String goals = student.goals().toLowerCase(Locale.ROOT);
+        if (goals.matches("(?s).*\\b(internship|internships|intern)\\b.*"))
+            return "For internship applications, document what you tried and a test a reviewer can repeat.";
+        if (goals.matches("(?s).*\\b(placements?|interviews?|campus)\\b.*"))
+            return "For a campus interview, prepare a 90-second explanation of one design decision.";
+        if (goals.matches("(?s).*\\b(portfolio|projects?)\\b.*"))
+            return "For your portfolio, add a setup guide, sample input and expected output.";
+        return student.year() <= 2
+                ? "Start with one example from a course, then ask a classmate to test it."
+                : "Connect this exercise to a course project and document a trade-off you can defend.";
     }
 }

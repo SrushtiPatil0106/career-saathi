@@ -106,7 +106,36 @@ record Comparison(String career, List<String> required, List<String> catalogue, 
 
     record JobReport(List<String> mandatory, List<String> preferred, List<String> mentioned,
                      List<String> qualifications, List<String> experience, List<String> responsibilities,
-                     List<String> found, List<String> gaps, List<String> preparation) {}
+                     List<String> found, List<String> gaps, List<String> preparation) {
+        String priority(String skill) {
+            return mandatory.contains(skill) ? "Required" : preferred.contains(skill) ? "Preferred" : "Confirm relevance";
+        }
+    }
+
+    private static final String PREFERRED = "preferred|preferably|bonus|nice[ -]to[ -]have|desirable|optional|a plus|good to have";
+    private static final String REQUIRED = "requires?|required|requirements?|mandatory|must|essential|minimum";
+
+    // A single sentence can contain different priorities, e.g. "Java and SQL required,
+    // Docker preferred". Hold unlabelled skills until a qualifier or a section resolves them.
+    private void classify(String line, String section, Set<String> mandatory, Set<String> preferred) {
+        String priority = section;
+        var pending = new LinkedHashSet<String>();
+        for (String part : line.split("(?i),|\\b(?:and|but|while|whereas|or)\\b")) {
+            var skills = detect(part);
+            if (matches(part, "not (?:required|mandatory|essential)|no (?:prior )?(?:experience|knowledge).*required")) {
+                pending.clear();
+                priority = "";
+                continue;
+            }
+            if (matches(part, PREFERRED)) priority = "preferred";
+            else if (matches(part, REQUIRED)) priority = "required";
+            pending.addAll(skills);
+            if (priority.equals("preferred")) preferred.addAll(pending);
+            else if (priority.equals("required")) mandatory.addAll(pending);
+            else continue;
+            pending.clear();
+        }
+    }
 
     JobReport job(String description) {
         var mandatory = new LinkedHashSet<String>();
@@ -121,21 +150,20 @@ record Comparison(String career, List<String> required, List<String> catalogue, 
             String line = piece.strip();
             if (line.isBlank()) continue;
             var label = line.split(":", 2)[0].strip();
-            boolean pref = matches(line, "preferred|bonus|nice[ -]to[ -]have|desirable|optional|a plus|good to have");
-            boolean must = matches(line, "requires?|required|requirements?|mandatory|must|essential|minimum");
+            boolean pref = matches(line, PREFERRED);
+            boolean must = matches(line, REQUIRED);
             boolean qual = matches(line, "qualifications?|bachelor|master|degree|b\\.? ?tech|m\\.? ?tech|b\\.e\\.|bca|mca|b\\.?sc|graduate|diploma|cgpa");
             boolean exp = matches(line, "experience|fresher|years?|yrs|months?");
             boolean duty = matches(line, "responsibilities|duties|you will|your role|build|maintain|implement|design|develop|analyse|analyze|collaborate|manage|monitor|create");
             if (label.length() <= 48 && (line.contains(":") || (label.split("\\s+").length <= 3 && detect(label).isEmpty()))) {
-                if (pref) section = "preferred";
-                else if (must) section = "required";
+                if (matches(label, PREFERRED)) section = "preferred";
+                else if (matches(label, REQUIRED)) section = "required";
                 else if (qual) section = "qualifications";
                 else if (exp) section = "experience";
                 else if (duty) section = "responsibilities";
                 else if (line.contains(":")) section = "";
             }
-            if (pref || (!must && section.equals("preferred"))) preferred.addAll(detect(line));
-            else if (must || section.equals("required")) mandatory.addAll(detect(line));
+            classify(line, duty && !must && !pref ? "" : section, mandatory, preferred);
             String detail = line.replaceFirst("^[^:]{1,48}:\\s*", "").strip();
             if (detail.isBlank() || matches(detail, "^(qualifications?|responsibilities|experience|duties)$")) continue;
             if (qual || (section.equals("qualifications") && !exp && !duty && !pref)) qualifications.add(detail);
@@ -160,7 +188,7 @@ record Comparison(String career, List<String> required, List<String> catalogue, 
                 List.copyOf(experience), List.copyOf(duties), found, gaps, steps);
     }
 
-    private static String practice(String skill) {
+    static String practice(String skill) {
         return switch (skill) {
             case "SQL", "MySQL", "PostgreSQL" -> "Join two tables and explain how an index changes the query plan.";
             case "React", "JavaScript", "TypeScript" -> "Build a searchable list and test the loading, empty and error states.";
@@ -168,7 +196,18 @@ record Comparison(String career, List<String> required, List<String> catalogue, 
             case "Python", "Pandas", "Excel" -> "Clean a dataset with missing values and check the totals independently.";
             case "Git" -> "Make a branch, open a pull request and resolve a conflict.";
             case "Docker", "Kubernetes", "AWS" -> "Package a small service and document health checks and rollback.";
-            default -> "Complete one beginner exercise, apply it to a small task from the role and explain your choices.";
+            case "C++", "C#", "Go" -> "Group a list of applications by status. Test empty input and duplicate entries.";
+            case "Node.js", "Django", "Flask" -> "Write an endpoint to list courses by semester. Test an invalid semester.";
+            case "MongoDB", "Redis" -> "Model a set of campus events. Demonstrate retrieval by date and handle missing entries.";
+            case "Angular", "Vue.js", "Next.js" -> "Build a course search view with a filter and keyboard navigation.";
+            case "Azure", "GCP" -> "Diagram how to deploy a small app. Mark access boundaries and explain how to monitor costs.";
+            case "Tableau", "PowerPoint" -> "Visualise monthly applications from a sample dataset. Explain one trend and a limitation.";
+            case "TensorFlow", "PyTorch", "NumPy" -> "Calculate the mean of each feature in a small matrix. Verify the results by hand.";
+            case "Figma" -> "Prototype filtering a job list on a phone and test the empty result state.";
+            case "Jenkins" -> "Draft a pipeline that tests and packages a small project. Describe how a failed test stops it.";
+            case "Kafka" -> "Sketch how application status events flow to a dashboard. Explain how to handle duplicate events.";
+            case "JPA" -> "Map a student and their courses. Write a test for a student with no courses.";
+            default -> "Work through one small example in " + skill + " and explain your choices.";
         };
     }
 

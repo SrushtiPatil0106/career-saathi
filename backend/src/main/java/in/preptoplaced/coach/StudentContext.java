@@ -34,7 +34,8 @@ record StudentContext(String career, Map<String,Object> profile, Map<String,Obje
         if (Boolean.TRUE.equals(profile.get("paused")))
             return "Your plan is paused. Resume it in Profile when you are ready.";
         if (next != null)
-            return "Your next task is “" + next.get("title") + "” (" + next.get("minutes") + " min). " + next.get("instructions");
+            return "Your next task is “" + next.get("title") + "” (" + next.get("minutes") + " min today, "
+                    + next.getOrDefault("remainingMinutes",next.get("minutes")) + " min left in total). " + next.get("instructions");
         if (progress == 100) return "Your plan is complete. Test your knowledge with a technical interview.";
         return "Check the roadmap for the next available task. Use any spare time to review your last exercise.";
     }

@@ -138,6 +138,16 @@ public class PlanService {
         return view(user, true);
     }
 
+    public Map<String,Object> practise(UUID user, UUID taskId, TaskPractice entry) {
+        lock(user);
+        var roadmap = new Roadmap(db,user,requireProfile(user));
+        LocalDate date = today();
+        if (entry.minutes() < 1) throw new ResponseStatusException(BAD_REQUEST,"Enter a positive number of minutes.");
+        roadmap.practise(taskId, entry, profile(user), date, loggedOn(user, date));
+        db.update("insert into learning_activity values (?,?,?,?)",UUID.randomUUID(),user,date,entry.minutes());
+        return view(user,true);
+    }
+
     public Map<String,Object> activity(UUID user, int minutes) {
         lock(user);
         requireProfile(user);
@@ -194,7 +204,12 @@ public class PlanService {
         context.put("selectedCareer",paths.stream().filter(c -> c.get("name").equals(snapshot.get("selected")))
                 .findFirst().orElse(null));
         context.put("nextTask",tasks.stream().filter(t -> t.get("id").equals(snapshot.get("nextId")))
-                .findFirst().orElse(null));
+                .findFirst().map(t -> {
+                    var next = new LinkedHashMap<>(t);
+                    var sessions = (List<StudyCalendar.Session>) next.remove("sessions");
+                    next.put("minutes", sessions.getFirst().minutes());
+                    return next;
+                }).orElse(null));
         context.put("completedTasks",tasks.stream().filter(t -> Boolean.TRUE.equals(t.get("completed")))
                 .map(t -> t.get("title")).toList());
         return context;

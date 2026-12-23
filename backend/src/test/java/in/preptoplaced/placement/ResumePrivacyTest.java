@@ -84,4 +84,19 @@ class ResumePrivacyTest {
             return new MockMultipartFile("file","cv.pdf","application/pdf",bytes.toByteArray());
         }
     }
+
+    @Test
+    void candidatesAreOriginalDistinctActionLinesWithoutDetectedIdentifiers() {
+        String example = "Implemented SQL joins for a timetable.";
+        String resume = """
+                Education
+                Built a tool for Riya Shah
+                Created a website at https://example.org
+                Maintained a directory +91 98765 43210
+                Wrote a report for riya@example.org
+                • Implemented SQL joins for a timetable.
+                Implemented SQL joins for a timetable.
+                """;
+        assertEquals(List.of(example), ResumePrivacy.practiceLines(resume, PLAN));
+    }
 }

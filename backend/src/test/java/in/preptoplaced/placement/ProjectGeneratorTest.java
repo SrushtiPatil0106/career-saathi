@@ -29,7 +29,7 @@ class ProjectGeneratorTest {
         var source = new DriverManagerDataSource("jdbc:h2:mem:projects-"+owner
                 +";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
         var scripts = new ResourceDatabasePopulator();
-        for (String name : List.of("V1__accounts","V2__planner","V3__placement"))
+        for (String name : List.of("V1__accounts","V2__planner","V3__placement","V8__task_practice","V9__job_preparation"))
             scripts.addScript(new ClassPathResource("db/migration/"+name+".sql"));
         scripts.execute(source);
         db = new JdbcTemplate(source);

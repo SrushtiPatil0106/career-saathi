@@ -1,6 +1,6 @@
 # 8 · Learn the running application
 
-Start with the README for launch and build commands. Chapters 1–6 describe the original design and future goals. Chapter 7 records the first development checkpoint. **Use this chapter for the current routes and behaviour.** In particular, the running dashboard reads a shared plan, and sign-in uses a two-hour token without a refresh cookie.
+Start with the README for launch and build commands. Chapters 1–6 describe the original design and future goals. Chapter 7 records the first development checkpoint. **Use this chapter for the core routes and chapters 16–21 for newer features.** In particular, the running dashboard reads a shared plan, and sign-in uses a two-hour token without a refresh cookie.
 
 ## A five-minute demonstration
 
@@ -101,7 +101,7 @@ The mentor retrieves up to three curated public sources using keywords and a loc
 | Request | Example | Success |
 |---|---|---|
 | POST /coach/chat | `{"question":"How should I practise SQL joins?","consent":false}` | 201 |
-| GET /coach/chat or DELETE /coach/chat | Read recent exchanges or clear history | 200 or 204 |
+| GET /coach/chat or DELETE /coach/chat | Read or clear General. For named chats, see chapter 20 | 200 or 204 |
 | POST /coach/interviews | `{"mode":"Technical","detail":""}` | 201 |
 | POST /coach/interviews/{id}/answers | `{"turnNo":1,"answer":"I would first reproduce the issue with a small input.","consent":false}` | 200 |
 | GET /coach/interviews or GET /coach/interviews/{id} | View history or resume a session | 200 |

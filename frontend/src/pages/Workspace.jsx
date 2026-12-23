@@ -1,28 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { LayoutDashboard, Compass, ChartNoAxesColumn, ChartSpline, Route, FileText, BriefcaseBusiness,
   FolderKanban, Mic, MessagesSquare, Settings, LogOut, PanelLeftClose, PanelLeftOpen,
   Moon, Sun, Menu, X, Download, Trash2 } from 'lucide-react'
 import { Onboarding, Profile, Careers, Gaps, Roadmap } from '../planner'
-import { Resume, Jobs, Projects } from '../placement'
-import { Mentor, Interview } from '../coach'
 import Quiz from '../Quiz'
 import Dashboard from './Dashboard'
 import Insights from '../insights'
 import api from '../api/client'
 import { Brand } from '../components/Header'
 
+// Defer the document and coaching bundles until a student needs those tools.
+const placement = name => lazy(() => import('../placement').then(m => ({default:m[name]})))
+const coaching = name => lazy(() => import('../coach').then(m => ({default:m[name]})))
 const pages = {
   dashboard: ['Dashboard', LayoutDashboard, Dashboard, 'My learning'],
   careers: ['Career explorer', Compass, Careers],
   gaps: ['Skill gaps', ChartNoAxesColumn, Gaps],
   roadmap: ['My roadmap', Route, Roadmap],
   insights: ['Study insights', ChartSpline, Insights],
-  resume: ['Résumé analyser', FileText, Resume, 'Placement prep'],
-  jobs: ['Job analyser', BriefcaseBusiness, Jobs],
-  projects: ['Projects', FolderKanban, Projects],
-  interview: ['Mock interview', Mic, Interview],
-  mentor: ['Career mentor', MessagesSquare, Mentor],
+  resume: ['Résumé analyser', FileText, placement('Resume'), 'Placement prep'],
+  jobs: ['Job analyser', BriefcaseBusiness, placement('Jobs')],
+  projects: ['Projects', FolderKanban, placement('Projects')],
+  interview: ['Mock interview', Mic, coaching('Interview')],
+  mentor: ['Career mentor', MessagesSquare, coaching('Mentor')],
   profile: ['Profile & settings', Settings, Profile, 'Account'],
 }
 function RemoveAccount({signOut,account}) {
@@ -61,6 +62,7 @@ export default function Workspace({account,signOut}) {
   const navigate=useNavigate()
   const drawer=useRef(null)
   // Keep the project draft in memory only. Do not put personal text in URLs or browser history.
+  const [practiceBullet,setPracticeBullet]=useState(null)
   const [practiceProject,setPracticeProject]=useState('')
   useEffect(()=>{
     document.documentElement.dataset.theme=dark?'dark':'light'
@@ -73,7 +75,7 @@ export default function Workspace({account,signOut}) {
     return ()=>ctrl.abort()
   },[retry])
   useEffect(()=>{
-    if(page!=='interview') setPracticeProject('')
+    if(page!=='interview') { setPracticeProject(''); setPracticeBullet(null) }
     window.scrollTo(0,0)
     setOpen(false)
   },[page])
@@ -85,6 +87,9 @@ export default function Workspace({account,signOut}) {
 
   function go(target, options) {
     setOpen(false)
+    if (target==='interview' && typeof options?.bullet==='string') {
+      setPracticeBullet(options.bullet.trim().slice(0,400))
+    }
     if (target==='interview' && typeof options?.project==='string') {
       setPracticeProject(options.project.trim().slice(0,375))
     }
@@ -103,7 +108,7 @@ export default function Workspace({account,signOut}) {
   }
   const theme=<button className="icon-button" onClick={()=>setDark(!dark)}
     aria-label={dark?'Switch to light mode':'Switch to dark mode'}>{dark?<Sun size={20}/>:<Moon size={20}/>}</button>
-  const props={plan,go,update,practiceProject}
+  const props={plan,go,update,practiceProject,practiceBullet}
   if(!plan) return <main className="screen-state" role="status">
     {error?<><p className="error">{error}</p><button className="btn" onClick={()=>{setError('');setRetry(retry+1)}}>Try again</button></>:'Loading your study plan…'}
   </main>
@@ -155,7 +160,9 @@ export default function Workspace({account,signOut}) {
       </div>
       <main id="desk-main" className="desk-main" key={page}>
         {error && <div role="alert" className="error mb-4">{error}</div>}
-        <Page {...props}/>
+        <Suspense fallback={<div role="status">Opening {title}…</div>}>
+          <Page {...props}/>
+        </Suspense>
         {page==='gaps' && <div className="mt-6"><Quiz {...props}/></div>}
         {page==='profile' && <RemoveAccount signOut={signOut} account={account}/>}
       </main>

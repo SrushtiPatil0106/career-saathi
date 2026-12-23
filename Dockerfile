@@ -14,7 +14,7 @@ RUN mvn -B -ntp verify
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN mkdir -p /app/data && chown -R 10001:10001 /app
-COPY --from=build /build/backend/target/preptoplaced-0.5.0.jar /app/app.jar
+COPY --from=build /build/backend/target/preptoplaced-0.6.0.jar /app/app.jar
 USER 10001
 EXPOSE 8090
 ENTRYPOINT ["java","-jar","app.jar"]

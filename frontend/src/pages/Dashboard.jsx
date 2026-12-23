@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { ArrowRight, BookOpen, Clock3, Plus, X, ChevronRight, Check, Flag, ListChecks, TrendingUp, Compass } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Cell } from 'recharts'
 import { duration, formatDay, indiaToday } from '../planner/common'
+import { studySessions, pendingTime } from '../planner/sessions'
 
 function StudyLog({plan,update}) {
   const dialog=useRef(null)
@@ -22,7 +23,7 @@ function StudyLog({plan,update}) {
     <dialog ref={dialog} aria-labelledby="log-title" className="study-log">
       <button className="icon-button absolute top-3 right-3" onClick={()=>dialog.current.close()} aria-label="Close"><X size={18}/></button>
       <h2 id="log-title">Log study time</h2>
-      <p>Record minutes you actually studied today. This adjusts the time left on your plan.</p>
+      <p>Record other study time here. Minutes saved in My roadmap are already included.</p>
       <form onSubmit={save} className="grid gap-4 mt-5">
         <label className="field">Minutes studied<input name="minutes" type="number" required defaultValue="30" min={1} max={1440}/></label>
         {error && <div className="error" role="alert">{error}</div>}
@@ -68,7 +69,7 @@ export default function Dashboard({plan,go,update}) {
   const role=careers.find(r=>r.name===selected)
   const next=tasks.find(t=>t.id===nextId)
   const today=indiaToday()
-  const daily=tasks.filter(t=>t.date===today)
+  const daily=studySessions(tasks).filter(t=>t.date===today).sort((a,b)=>Number(a.completed)-Number(b.completed))
   const pending=tasks.filter(t=>!t.completed)
   const gaps=[...role.learning,...role.missing]
   const milestones=pending.filter(t=>t.date && /project|revision|review/i.test(t.kind)).slice(0,3)
@@ -118,17 +119,18 @@ export default function Dashboard({plan,go,update}) {
     <div className="db-duo">
       <section className="panel">
         <div className="db-line"><h2>Today’s tasks</h2><button className="text-link" onClick={()=>go('roadmap')}>View plan <ArrowRight size={15}/></button></div>
+        {pendingTime(daily)>0 && <p className="db-note">{duration(pendingTime(daily))} planned for the rest of today</p>}
         {!daily.length && <p className="mt-5">{pending.length?'No tasks today. Check your schedule for the next study day.':'All caught up. Explore a project to apply your skills.'}</p>}
         {daily.slice(0,5).map(t=><div key={t.id} className="study-row">
           <button className={'tick '+(t.completed?'done':'')} disabled={!t.ready || busy} aria-label={'Complete '+t.title} onClick={()=>mark(t)}>
             {t.completed && <Check size={13}/>}</button>
           <div className="grow"><b className={t.completed?'line-through':''}>{t.title}</b>
-            <p className="db-note">{t.kind} · {duration(t.minutes)}{!t.ready&&!t.completed?' · Locked':''}</p></div>
+            <p className="db-note">{t.kind} · {t.completed?'Done':duration(t.sessionMinutes)}{t.parts>1?' today · '+duration(t.remainingMinutes)+' left on task':''}{!t.ready&&!t.completed?' · Locked':''}</p></div>
           <a href={t.url} target="_blank" rel="noreferrer" className="icon-button accent shrink-0" aria-label={'Study '+t.skill}><BookOpen size={18}/></a>
         </div>)}
         {daily.length>5 && <button className="text-link" onClick={()=>go('roadmap')}>See all {daily.length} tasks</button>}
         {error && <div role="alert" className="error">{error}</div>}
-        <p className="db-note">Check off finished work, then log your actual study time separately.</p>
+        <p className="db-note">Use My roadmap to log a study session. Checking a box only marks a task complete.</p>
       </section>
       <Weekly plan={plan} update={update}/>
       <section className="panel">
@@ -137,7 +139,7 @@ export default function Dashboard({plan,go,update}) {
         <button className="text-link" onClick={()=>go('gaps')}>Check your skills <ArrowRight size={16}/></button>
       </section>
       <section className="panel"><h2>Upcoming milestones</h2>
-        {milestones.length?milestones.map(t=><div key={t.id} className="study-row"><Flag size={16} className="accent shrink-0"/><b className="grow">{t.skill} · {t.kind}</b><span>{formatDay(t.date,{day:'numeric',month:'short'})}</span></div>):<p className="mt-4">No upcoming milestones scheduled.</p>}
+        {milestones.length?milestones.map(t=><div key={t.id} className="study-row"><Flag size={16} className="accent shrink-0"/><b className="grow">{t.skill} · {t.kind}</b><span>{formatDay(t.sessions?.at(-1)?.date||t.date,{day:'numeric',month:'short'})}</span></div>):<p className="mt-4">No upcoming milestones scheduled.</p>}
       </section>
     </div>
   </div>

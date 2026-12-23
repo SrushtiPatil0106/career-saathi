@@ -35,7 +35,7 @@ function Coverage({ role }) {
   </div>
 }
 
-function SkillDetails({ role }) {
+function SkillDetails({ role, profile }) {
   return <details className="pl-details">
     <summary>Skill requirements <ChevronDown size={17} /></summary>
     {Object.entries(role.required).map(([skill, value]) =>
@@ -48,11 +48,15 @@ function SkillDetails({ role }) {
         <span className="pl-muted">{levels[value]}</span>
       </div>)}
     {role.additional.length > 0 && <p>Optional skills include {role.additional.join(', ')}.</p>}
+    {role.exercise && <div className="pl-inset mt-3">
+      <strong>Try this in Year {profile.year} · {profile.branch}</strong>
+      <p>{role.exercise}. {role.practiceTip}</p>
+    </div>}
   </details>
 }
 
-function RoleCard({ role, rank, current, choose, busy }) {
-  const priorities = [...role.learning, ...role.missing]
+function RoleCard({ role, rank, current, choose, busy, profile }) {
+  const priorities = Object.keys(role.required).filter(skill => !role.learned.includes(skill))
   return <article className={'pl-role pl-stack panel' + (current ? ' pl-current' : '')}>
     <div className="pl-between">
       <RoleIcon name={role.name} />
@@ -62,12 +66,13 @@ function RoleCard({ role, rank, current, choose, busy }) {
     <div><h3>{role.name}</h3><p>{role.description}</p></div>
     <Coverage role={role} />
     <div className="pl-stack pl-compact">
-      <span className="pl-row font-semibold"><Hourglass size={15} className="accent" /> {duration(role.minutes)} estimated</span>
+      <span className="pl-row font-semibold"><Hourglass size={15} className="accent" /> {duration(role.minutes)} estimated
+        {role.studyDays > 0 && <> · {role.studyDays} study {role.studyDays === 1 ? 'day' : 'days'}</>}</span>
       <p>{role.reason}</p>
       {priorities.length > 0 && <p><b>Focus areas</b> · {priorities.slice(0, 3).join(', ')}</p>}
     </div>
     <div className="pl-stack pl-foot">
-      <SkillDetails role={role} />
+      <SkillDetails role={role} profile={profile} />
       <button type="button" className={'btn' + (current ? '' : ' alt')} disabled={busy}
         onClick={() => choose(role.name)}>
         {current ? 'View skill gaps' : 'Choose this path'} <ArrowRight size={16} />
@@ -87,7 +92,7 @@ export function Careers({ plan, update, go }) {
   }
   function card(role, index) {
     return <div className="pl-choice" key={role.name}>
-      <RoleCard role={role} rank={index + 1} current={role.name === plan.selected} busy={busy} choose={choose} />
+      <RoleCard role={role} profile={plan.profile} rank={index + 1} current={role.name === plan.selected} busy={busy} choose={choose} />
       {pending === role.name && error && <div className="error" role="alert">{error}</div>}
     </div>
   }
@@ -107,7 +112,9 @@ export function Careers({ plan, update, go }) {
         The ranking starts with that number, adds 50 points for a preferred role and 20 for each shared interest.
         Ties follow alphabetical order. The score does not predict employment.</p>
       <p>The first role is selected when you join. Choose another to change your study plan.
-        Each missing proficiency level adds an hour of guided practice. These estimates cover the exercises only.</p>
+        Each missing proficiency level adds an hour of guided practice. Study days divide this full exercise
+        estimate by your daily budget and round up. Open My roadmap for remaining work and dates around exams.
+        Your year and goal keywords guide the practice advice. They have no effect on coverage.</p>
     </details>
     <div className="pl-roles">{plan.careers.slice(0, 3).map(card)}</div>
     <Explain plan={plan} />

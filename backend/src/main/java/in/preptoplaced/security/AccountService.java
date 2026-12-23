@@ -52,6 +52,7 @@ class AccountService {
         } catch (DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered.");
         }
+        db.sql("INSERT INTO coach_session(id, owner_id) VALUES (?, ?)").params(id, id).update();
         return signIn(id, email);
     }
 

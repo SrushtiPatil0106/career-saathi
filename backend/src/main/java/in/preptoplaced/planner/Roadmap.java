@@ -24,15 +24,17 @@ final class Roadmap {
     }
 
     private record Task(UUID id, String skill, String kind, String title, String instructions,
-                        int minutes, LocalDate scheduled, LocalDate completed, String url) {}
+                        int minutes, LocalDate scheduled, LocalDate completed, String url, int practice) {
+        int remaining() { return completed == null ? minutes - practice : 0; }
+    }
 
     private List<Task> tasks() {
         return db.query("""
-                select t.id,t.skill,t.kind,t.title,t.instructions,t.minutes,t.scheduled_on,t.completed_on,s.resource_url
+                select t.id,t.skill,t.kind,t.title,t.instructions,t.minutes,t.scheduled_on,t.completed_on,s.resource_url,t.practice_minutes
                 from roadmap_task t join skill s on t.skill=s.name where t.roadmap_id=? order by t.position_no
                 """,(r,n) -> new Task(r.getObject(1,UUID.class),r.getString(2),r.getString(3),
                 r.getString(4),r.getString(5),r.getInt(6),r.getObject(7,LocalDate.class),
-                r.getObject(8,LocalDate.class),r.getString(9)),id);
+                r.getObject(8,LocalDate.class),r.getString(9),r.getInt(10)),id);
     }
 
     /** Keep stable task IDs and completed work when skills, availability or the selected role change. */
@@ -67,8 +69,9 @@ final class Roadmap {
                             values(?,?,?,?,?,?,?,?)
                             """,UUID.randomUUID(),id,skill,kind,titles.get(i),instructions.get(i),15*gap,position);
                 } else {
+                    // Keep an in-progress exercise's original estimate when proficiency changes.
                     db.update("update roadmap_task set minutes=?,position_no=? where roadmap_id=? and id=?",
-                            15*gap,position,id,old.id);
+                            old.practice > 0 ? old.minutes : 15*gap,position,id,old.id);
                 }
             }
         }
@@ -91,9 +94,27 @@ final class Roadmap {
                 completed ? today : null,taskId,id);
     }
 
+    void practise(UUID taskId, TaskPractice entry, Profile p, LocalDate today, int logged) {
+        List<Task> tasks = tasks();
+        Task task = tasks.stream().filter(t -> t.id.equals(taskId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND,"Unknown task."));
+        if (p.paused() || p.exams().contains(today) || !entry.date().equals(today)
+                || !task.equals(tasks.stream().filter(t -> t.completed == null).findFirst().orElse(null))
+                || entry.expectedRemaining() != task.remaining() || entry.minutes() > task.remaining()
+                || entry.minutes() > p.dailyMinutes() - logged)
+            throw new ResponseStatusException(CONFLICT,"This session changed. Refresh the roadmap before recording time.");
+        // Finishing records the date. Reopening restores the last unfinished block.
+        if (entry.minutes() == task.remaining()) {
+            db.update("update roadmap_task set completed_on=? where roadmap_id=? and id=?",today,id,taskId);
+        } else {
+            db.update("update roadmap_task set practice_minutes=practice_minutes+? where roadmap_id=? and id=?",
+                    entry.minutes(),id,taskId);
+        }
+    }
+
     int remainingMinutes() {
         return db.queryForObject("""
-                select coalesce(sum(minutes),0) from roadmap_task
+                select coalesce(sum(minutes-practice_minutes),0) from roadmap_task
                 where roadmap_id=? and completed_on is null
                 """, Integer.class, id);
     }
@@ -108,13 +129,15 @@ final class Roadmap {
         for (Task t : tasks) {
             LocalDate start = t.completed;
             boolean ready = false;
+            List<StudyCalendar.Session> sessions = List.of();
             if (t.completed != null) {
                 done++;
             } else if (!p.paused()) {
-                start = calendar.dateForMinute(pendingMinutes + 1, p.dailyMinutes());
+                sessions = calendar.sessions(pendingMinutes, t.remaining(), p.dailyMinutes());
+                start = sessions.getFirst().date();
                 ready = pendingMinutes == 0 && start.equals(today);
                 if (ready) result.put("nextId",t.id.toString());
-                pendingMinutes += t.minutes;
+                pendingMinutes += t.remaining();
             }
             if (persist && !Objects.equals(start,t.scheduled))
                 db.update("update roadmap_task set scheduled_on=? where roadmap_id=? and id=?",start,id,t.id);
@@ -125,6 +148,8 @@ final class Roadmap {
             task.put("kind",t.kind);
             task.put("instructions",t.instructions);
             task.put("minutes",t.minutes);
+            task.put("remainingMinutes",t.remaining());
+            task.put("sessions",sessions);
             task.put("date",start == null ? null : start.toString());
             task.put("completed",t.completed != null);
             task.put("ready",ready);

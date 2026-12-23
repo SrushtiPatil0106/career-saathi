@@ -1,0 +1,15 @@
+.placement .job-checklist { margin: 20px 0; border: 1px solid var(--line); border-radius: 15px; padding: clamp(12px, 3vw, 20px); }
+.placement .job-progress { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.placement .job-progress span, .placement .job-estimate { color: var(--accent); font-weight: 700; font-size: 13px; }
+.placement .job-estimate { margin: 10px 0 4px; }
+.placement .job-checklist p { margin: 6px 0; font-size: 13px; }
+.placement .job-step { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.placement .job-step label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.placement .job-step input { flex: none; margin-top: 2px; width: 18px; height: 18px; accent-color: var(--button); }
+.placement .job-step.done strong { color: var(--secondary); text-decoration: line-through; }
+.placement .job-step-body { padding-left: 28px; }
+.placement .job-step a { font-size: 13px; }
+.placement .job-checklist .pl-meter { background: var(--tint); height: 7px; border-radius: 8px; overflow: hidden; }
+.placement .job-checklist .pl-meter span { display: block; background: var(--accent); height: 100%; }
+.placement .pl-history details { min-width: 0; }
+.placement .pl-history .btn { white-space: normal; max-width: 100%; }

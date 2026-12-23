@@ -69,3 +69,14 @@ it('keeps the 90 second timer optional and never submits an answer on expiry', (
     expect(submit).not.toHaveBeenCalled()
   } finally { vi.useRealTimers() }
 })
+
+it('starts a résumé draft with fresh permissions and lets the student edit the excerpt',async () => {
+  api.get.mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:{geminiConfigured:true}})
+  render(<Interview plan={plan} practiceBullet="I built a timetable application."/>)
+  const draft=await screen.findByLabelText('One résumé bullet')
+  expect(draft).toHaveValue('I built a timetable application.')
+  expect(screen.getByLabelText(/Let Google Gemini write/)).not.toBeChecked()
+  fireEvent.change(draft,{target:{value:'I tested the timetable.'}})
+  expect(draft).toHaveValue('I tested the timetable.')
+  expect(api.post).not.toHaveBeenCalled()
+})

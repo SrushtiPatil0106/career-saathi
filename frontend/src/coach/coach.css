@@ -97,3 +97,10 @@
 .coach-steps > .active { background:var(--accent); }
 .coach-steps > .finished { background:#16a47f; }
 .coach-work [tabindex="-1"]:focus { outline:none; }
+.coach-threads { margin-bottom: 14px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.coach-threads > div:first-child { flex: 1 1 220px; flex-wrap: nowrap; }
+.coach-threads select { flex: 1; min-width: 0; max-width: 340px; padding: 10px 12px; border-radius: 12px; background: var(--surface); color: inherit; border: 1px solid var(--line); font-weight: 650; text-overflow: ellipsis; }
+.coach-thread-form { display:flex; align-items:end; flex-wrap:wrap; gap: 10px; padding: 14px; background:var(--panel); border-radius: 16px; margin-bottom: 16px; }
+.coach-thread-form label { flex: 1 1 230px; min-width: 0; }
+.coach-thread-form input { width:100%; }
+.coach-thread-form .coach-caption { width: 100%; margin: 0; }

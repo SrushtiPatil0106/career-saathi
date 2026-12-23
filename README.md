@@ -2,7 +2,7 @@
 
 *From preparation to placement.*
 
-**Student edition 0.5.0** · AI-powered career guidance and campus placement preparation
+**Student edition 0.6.0** · AI-powered career guidance and campus placement preparation
 
 Personal career planning and placement practice for Indian college students. This is a runnable Java and React project with an embedded local database, optional PostgreSQL and optional Google Gemini. No ChatGPT account, cloud workspace, Node installation or API key is needed to run the packaged application.
 
@@ -15,7 +15,7 @@ Personal career planning and placement practice for Indian college students. Thi
 
 **First time? Open `START-HERE.html`** in the extracted project folder. Pick your operating system. It includes the startup message to look for, commands you can copy, a sample student and fixes for common errors.
 
-**Moving from version 0.2.0, 0.3.0, 0.4.0 or 0.4.1?** Close both servers. Extract this release into a new folder and copy the entire old `data` folder next to the new JAR before starting it. Keep the original backed up. Keep the local database filename `saathi.mv.db` unchanged. Sign in again after the upgrade. See the upgrade section in START-HERE.html for details.
+**Moving from version 0.2.0, 0.3.0, 0.4.0, 0.4.1 or 0.5.0?** Close both servers. Extract this release into a new folder and copy the entire old `data` folder next to the new JAR before starting it. Keep the original backed up. Keep the local database filename `saathi.mv.db` unchanged. Sign in again after the upgrade. See the upgrade section in START-HERE.html for details.
 
 1. Install Java 21 and check `java -version`. Extract the complete ZIP to a writable folder. Keep the folder for your next session.
 2. In that folder double-click `Start-Windows.cmd` on Windows, or run `sh start.sh` on Linux or macOS. You can also run `java -jar preptoplaced.jar` directly. If the JAR is absent you have the source-only edition. Use the build section below.
@@ -23,9 +23,19 @@ Personal career planning and placement practice for Indian college students. Thi
 4. Try Java at Independent level, SQL at Beginner, Java Backend Developer as preferred, 60 minutes per day and a date next month. Open your top path, dashboard and roadmap. Complete a task, log actual study time separately and reload. On mobile, use the menu in the top left.
 5. Stop with Ctrl+C. Restart from the same folder. Sign in again. With no configured JWT_SECRET, restarting invalidates existing sign-ins. Data remains in the local `data` folder. The preview and your own local instance have separate databases.
 
-**Read the current lesson** in [docs/08-running-application.md](docs/08-running-application.md) or open `frontend/public/guide/index.html` offline. It includes a demo route, exact code paths, actual REST contracts and viva questions. The earlier numbered chapters preserve the design and first lesson. They include future ideas and earlier API shapes. For implementation details follow chapters 8–16 and the code. Chapter 9 covers search and embeddings, chapter 10 explains read-only function calls and chapter 11 explores the study analytics. Chapters 12–15 cover interview practice, personalised project briefs, résumé privacy and the Docker deployment options. Chapter 16 explains the deadline checker with an example you can calculate by hand.
+**Read the current lesson** in [docs/08-running-application.md](docs/08-running-application.md) or open `frontend/public/guide/index.html` offline. It includes a demo route, exact code paths, actual REST contracts and viva questions. The earlier numbered chapters preserve the design and first lesson. They include future ideas and earlier API shapes. For implementation details follow chapters 8–21 and the code. Chapter 9 covers search and embeddings, chapter 10 explains read-only function calls and chapter 11 explores the study analytics. Chapters 12–15 cover interview practice, personalised project briefs, résumé privacy and the Docker deployment options. Chapter 16 explains the deadline checker with an example you can calculate by hand. Chapters 17–21 cover the latest features and a five-minute demonstration.
 
-## New in 0.5.0
+## New in 0.6.0
+
+- **Career explorer** shows the first prerequisite to practise and estimates study days from the daily time you chose.
+- **My roadmap → Log this session** records partial progress on a task that spans days. Dashboard totals include the same minutes. [Daily study lesson](docs/17-daily-plan.md)
+- **Skill gaps → Practise missed skills** varies the question and shows results for each topic. The practice bank has 62 questions across 31 required skills. [Quiz lesson](docs/18-skill-practice.md)
+- **Job analyser → Try a sample posting** builds a saved preparation checklist with priorities and time estimates. [Job preparation lesson](docs/19-job-plan.md)
+- **Career mentor → New chat** keeps discussions separate. Older chats appear in General. **Résumé analyser → Practise this line** opens an editable mock interview draft with fresh permission controls. [Mentor and résumé lesson](docs/20-mentor-sessions.md)
+
+Use the [five-minute demo and implementation map](docs/21-release-map.md) for your evaluation. View the [database relationships](docs/current-schema.md) on GitHub.
+
+## Check a placement deadline
 
 Open **My roadmap → Check deadline** to compare how much practice remains with the time available before a campus drive. Try a new daily budget or a later finish date around exams. Only **Apply schedule** saves the change. See the [deadline checker walkthrough](docs/16-deadline-check.md) for the arithmetic, API examples and tests.
 
@@ -69,14 +79,14 @@ npm run build
 cd ../backend
 ./mvnw clean verify
 cd ..
-java -jar backend/target/preptoplaced-0.5.0.jar
+java -jar backend/target/preptoplaced-0.6.0.jar
 ```
 
 Windows PowerShell uses `.\mvnw.cmd clean verify` in the backend folder. The build copies the compiled React client into the executable Spring Boot JAR. If modifying code, launch the freshly built JAR. The root JAR in the complete ZIP is the packaged snapshot. For frontend hot reload run `npm run dev` inside frontend while Java is running and visit http://localhost:5173. Swagger UI is at http://127.0.0.1:8090/swagger-ui/index.html. The public connectivity endpoint is GET /api/v1/health.
 
-The GitHub Actions workflow in `.github/workflows/verify.yml` repeats the build and checks the packaged server when Actions is enabled. No deployment target or API keys are required. Pushing a version tag such as `v0.5.0` that matches the frontend and backend versions also creates a GitHub release. It contains the tested JAR in the complete ZIP, a separate source ZIP and SHA-256 checksums. Ordinary pushes and pull requests only run verification.
+The GitHub Actions workflow in `.github/workflows/verify.yml` repeats the build and checks the packaged server when Actions is enabled. No deployment target or API keys are required. Pushing a version tag such as `v0.6.0` that matches the frontend and backend versions also creates a GitHub release. It contains the tested JAR in the complete ZIP, a separate source ZIP and SHA-256 checksums. Ordinary pushes and pull requests only run verification.
 
-Spring Data JPA reads student accounts. Spring JDBC handles session writes, owner-scoped domain queries and transactions. Flyway maintains six schema migrations. The browser never connects directly to SQL or Gemini.
+Spring Data JPA reads student accounts. Spring JDBC handles session writes, owner-scoped domain queries and transactions. Flyway maintains ten schema migrations. The browser never connects directly to SQL or Gemini.
 
 ## PostgreSQL and Docker
 

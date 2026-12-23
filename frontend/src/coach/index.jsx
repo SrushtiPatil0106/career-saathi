@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight, BookOpen, Bot, BriefcaseBusiness, Check, ChevronRight,
   CodeXml, CornerDownLeft, FileText, History, Lightbulb, LockKeyhole,
-  MessagesSquare, RotateCcw, Send, Sparkles, Trash2, Users,
+  MessagesSquare, MessageSquarePlus, RotateCcw, Send, Sparkles, Trash2, Users,
 } from 'lucide-react'
 import api from '../api/client'
 import PracticeTimer from './PracticeTimer'
@@ -21,7 +21,8 @@ const prompts = [
   'How much progress have I made?',
 ]
 const interviewPath = '/coach/interviews'
-const chatPath = '/coach/chat'
+const generalPath = '/coach/chat'
+const sessionsPath = generalPath+'/sessions'
 const toolLabels = {
   studySchedule: 'Study schedule',
   roadmapProgress: 'Roadmap progress',
@@ -73,8 +74,81 @@ function useAiStatus() {
 }
 
 export function Mentor({plan}) {
-  const [messages, setMessages, loading] = useCollection(chatPath)
+  const [sessions, setSessions, loading] = useCollection(sessionsPath)
   const status = useAiStatus()
+  const [selected,setSelected] = useState('')
+  const [creating,setCreating] = useState(false)
+  const [name,setName] = useState('')
+  const [working,setWorking] = useState(false)
+  const [error,setError] = useState('')
+  const [sending,setSending] = useState(false)
+  function cancel() {
+    setCreating(false)
+    setName('')
+    setError('')
+  }
+  async function create(event) {
+    event.preventDefault()
+    if (working || !name.trim()) return
+    setWorking(true)
+    setError('')
+    try {
+      const {data} = await api.post(sessionsPath, {title:name.trim()})
+      setSessions(list=>[data,...list])
+      setSelected(data.id)
+      cancel()
+    } catch (err) { setError(err.message) }
+    finally { setWorking(false) }
+  }
+  async function remove() {
+    if (!selected || !window.confirm('Delete this conversation and its messages permanently?')) return
+    setWorking(true)
+    setError('')
+    try {
+      await api.delete(sessionsPath+'/'+selected)
+      setSessions(list=>list.filter(item=>item.id!==selected))
+      setSelected('')
+      cancel()
+    } catch (err) { setError(err.message) }
+    finally { setWorking(false) }
+  }
+  if (!sessions) return loading
+  return <section className="coach-area panel">
+    <div className="coach-row coach-threads">
+      <div className="coach-inline">
+        <MessagesSquare size={20} className="accent"/>
+        <select aria-label="Mentor conversation" value={selected} disabled={sending || working}
+          onChange={e=>{cancel(); setSelected(e.target.value)}}>
+          <option value="">General</option>
+          {sessions.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
+        </select>
+      </div>
+      <div className="coach-inline">
+        <button className="btn alt" disabled={sending || working} aria-expanded={creating}
+          onClick={()=>creating ? cancel() : setCreating(true)}>
+          <MessageSquarePlus size={16}/> New chat
+        </button>
+        {selected && <button className="icon-button" aria-label="Delete conversation"
+          disabled={working || sending} onClick={remove}><Trash2 size={17}/></button>}
+      </div>
+    </div>
+    {creating && <form className="coach-thread-form" onSubmit={create}>
+      <label className="field">Conversation name
+        <input autoFocus required maxLength={60} autoComplete="off" placeholder="e.g. SQL interviews"
+          value={name} onChange={e=>setName(e.target.value)} disabled={working}/>
+      </label>
+      <button className="btn" disabled={working || sending || !name.trim()}>Create chat</button>
+      <button type="button" className="btn alt" disabled={working} onClick={cancel}>Cancel</button>
+      <p className="coach-caption">Each chat has separate memory. Switching chats discards unsent drafts.</p>
+    </form>}
+    {error && <p role="alert" className="error">{error}</p>}
+    <Conversation key={selected} plan={plan} status={status} setSending={setSending}
+      disabled={working || creating} chatPath={selected ? sessionsPath+'/'+selected : generalPath}/>
+  </section>
+}
+
+function Conversation({plan,status,chatPath,setSending,disabled}) {
+  const [messages, setMessages, loading] = useCollection(chatPath)
   const [question, setQuestion] = useState('')
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState('')
@@ -88,40 +162,42 @@ export function Mentor({plan}) {
 
   async function ask(e) {
     e.preventDefault()
-    if (!question.trim() || busy) return
+    if (!question.trim() || busy || disabled) return
     setError('')
     setBusy('ask')
+    setSending(true)
     try {
       const { data } = await api.post(chatPath, {question, consent: consent && status?.geminiConfigured === true}, {timeout:50000})
       setMessages(list => [...list.slice(-49),data])
       setQuestion('')
       setConsent(false)
     } catch (err) { setError(err.message) }
-    finally { setBusy('') }
+    finally { setBusy(''); setSending(false) }
   }
 
   async function clear() {
     if (!window.confirm('Delete all messages in your mentor conversation?')) return
     setBusy('delete')
+    setSending(true)
     setError('')
     try {
       await api.delete(chatPath)
       setMessages([])
       setConsent(false)
     } catch (err) { setError(err.message) }
-    finally { setBusy('') }
+    finally { setBusy(''); setSending(false) }
   }
 
   if (!messages) return loading
-  return <div className="coach-area panel">
+  return <div>
     <div className="coach-row">
       <div className="coach-inline">
         <span className="coach-icon"><Bot size={24}/></span>
         <div><strong>{plan.selected}</strong>
-          <div className="coach-caption"><LockKeyhole size={13}/> Private history · Up to 50 recent replies</div>
+          <div className="coach-caption"><LockKeyhole size={13}/> Private history · Last 50 replies in this chat</div>
         </div>
       </div>
-      {messages.length > 0 && <button disabled={!!busy} className="btn alt" onClick={clear}>
+      {chatPath===generalPath && messages.length > 0 && <button disabled={!!busy || disabled} className="btn alt" onClick={clear}>
         <Trash2 size={16}/> Clear chat
       </button>}
     </div>
@@ -166,11 +242,11 @@ export function Mentor({plan}) {
               e.currentTarget.form.requestSubmit()
             }
           }} />
-        <button type="submit" className="btn" disabled={!question.trim() || !!busy}><Send size={17}/> Send</button>
+        <button type="submit" className="btn" disabled={disabled || !question.trim() || !!busy}><Send size={17}/> Send</button>
       </div>
       {status?.geminiConfigured ?
         <Consent checked={consent} set={setConsent}>
-          Allow Google Gemini to use this question, career, current topic, readings and up to two earlier approved exchanges.
+          Allow Google Gemini to use this question, career, current topic, readings and up to two earlier approved exchanges from this chat.
           It may read my schedule and next task, recent progress or skill gaps and levels.
           {status.neuralSearch ? ' This includes using Gemini to search readings by meaning.' : ''}
         </Consent> :
@@ -224,12 +300,12 @@ function Result({result}) {
   </div>
 }
 
-export function Interview({plan,go,practiceProject=''}) {
+export function Interview({plan,go,practiceProject='',practiceBullet=null}) {
   const [history, setHistory, loading] = useCollection(interviewPath)
   const status = useAiStatus()
   const available = status?.geminiConfigured === true
-  const [mode, setMode] = useState(practiceProject?'Project':'Technical')
-  const [detail, setDetail] = useState(practiceProject)
+  const [mode, setMode] = useState(practiceBullet!==null?'Résumé':practiceProject?'Project':'Technical')
+  const [detail, setDetail] = useState(practiceBullet || practiceProject)
   const [proposed, setProposed] = useState(Boolean(practiceProject))
   const [questionConsent, setQuestionConsent] = useState(false)
   const [reply, setReply] = useState('')
@@ -327,6 +403,7 @@ export function Interview({plan,go,practiceProject=''}) {
             onChange={e=>{setProposed(e.target.checked);setQuestionConsent(false);setDetail(d=>d.slice(0,382))}}/>
           <span>This project is a proposal. Ask how I would build it.</span>
         </label>}
+        {mode==='Résumé' && <p className="coach-note">Review the wording and remove personal details. Starting stores this bullet in your encrypted interview history. Delete the round to remove it.</p>}
         {needsDetail && <label className="field">
           {mode==='Résumé'?'One résumé bullet':'Project name and a short description'}
           <textarea rows={3} minLength={5} maxLength={400-prefix.length} required value={detail} disabled={busy}

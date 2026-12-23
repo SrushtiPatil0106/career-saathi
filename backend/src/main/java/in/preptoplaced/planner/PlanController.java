@@ -56,6 +56,13 @@ public class PlanController {
         return plans.complete(UUID.fromString(student.getName()), id, body.completed());
     }
 
+    @Operation(summary = "Log minutes on today's next task and finish it when its remaining estimate is reached")
+    @PostMapping("/tasks/{id}/practice")
+    public Map<String,Object> practise(Principal student, @PathVariable UUID id,
+                                      @Valid @RequestBody TaskPractice body) {
+        return plans.practise(UUID.fromString(student.getName()), id, body);
+    }
+
     @PostMapping("/activity")
     public Map<String,Object> activity(Principal student, @Valid @RequestBody Activity body) {
         return plans.activity(UUID.fromString(student.getName()), body.minutes());

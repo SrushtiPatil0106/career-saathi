@@ -2,6 +2,7 @@ package in.preptoplaced.planner;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 /** The saved roadmap and the deadline preview use the same study-day arithmetic. */
@@ -34,6 +35,23 @@ final class StudyCalendar {
             if (!exam.equals(today)) finish = finish.plusDays(1);
         }
         return finish;
+    }
+
+    record Session(LocalDate date, int minutes) {}
+
+    /** Split a task at study-day boundaries, starting after all earlier unfinished tasks. */
+    List<Session> sessions(int earlier, int work, int daily) {
+        int todayBudget = leftToday(daily);
+        var sessions = new ArrayList<Session>();
+        while (work > 0) {
+            int space = earlier < todayBudget ? todayBudget - earlier
+                    : daily - (earlier - todayBudget) % daily;
+            int minutes = Math.min(work, space);
+            sessions.add(new Session(dateForMinute(earlier + 1, daily), minutes));
+            earlier += minutes;
+            work -= minutes;
+        }
+        return sessions;
     }
 
     private long capacity(int daily, long futureStudyDays) {

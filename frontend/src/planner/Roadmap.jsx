@@ -4,6 +4,8 @@ import {
   LockKeyhole, Pause, Play, Settings2, Target,
 } from 'lucide-react'
 import DeadlineCheck from './DeadlineCheck'
+import RecordSession from './RecordSession'
+import { studySessions, pendingTime } from './sessions'
 import { duration, formatDay, indiaToday, Meter, NoPath, plusDays, useSave } from './common'
 
 function distinctSkills(tasks) {
@@ -16,7 +18,6 @@ function startOfWeek(day) {
   return plusDays(day, -daysSinceMonday)
 }
 
-// A week that crosses a month boundary belongs to the month of its Monday.
 function weeksFor(tasks) {
   const groups = new Map()
   for (const task of tasks) {
@@ -32,7 +33,12 @@ function weeksFor(tasks) {
   })
 }
 
-function Task({ task, isNext, busy, toggle }) {
+function Task({ task, isNext, busy, toggle, record }) {
+  if (task.part > 1) return <div className="pl-between rounded-xl p-4 bg-[var(--panel)]">
+    <div><strong>Continue · {task.title}</strong>
+      <p className="pl-muted">Session {task.part} of {task.parts}</p></div>
+    <span className="pl-row"><Clock3 size={14} /> {duration(task.sessionMinutes)}</span>
+  </div>
   const locked = !task.ready && !task.completed
   return <div className={'pl-task' + (isNext ? ' pl-next' : '')}>
     <label className="pl-toggle">
@@ -47,14 +53,20 @@ function Task({ task, isNext, busy, toggle }) {
           {task.completed && <span className="pl-row pl-success"><Check size={15} /> Done</span>}
           {locked && <span className="pl-row pl-muted"><LockKeyhole size={14} /> Locked</span>}
         </div>
-        <span className="pl-row pl-muted"><Clock3 size={14} />{duration(task.minutes)}</span>
+        {!task.completed && <span className="pl-row pl-muted"><Clock3 size={14} />{duration(task.sessionMinutes)}</span>}
       </div>
       <strong>{task.title}</strong>
+      {!task.completed && (task.parts > 1 || task.remainingMinutes < task.minutes) && <span className="pl-muted">
+        {task.parts > 1 && 'Session 1 of ' + task.parts + ' · '}
+        {duration(task.remainingMinutes)} left of {duration(task.minutes)}
+      </span>}
       <p>{task.instructions}</p>
       {task.url && /^https:\/\//.test(task.url) &&
         <a className="pl-row accent font-semibold w-fit" href={task.url} target="_blank" rel="noopener noreferrer">
           {task.skill} resource <ArrowUpRight size={15} />
         </a>}
+      {isNext && task.ready && task.sessions?.length > 0 &&
+        <RecordSession key={task.remainingMinutes} task={task} busy={busy} record={record} />}
     </div>
   </div>
 }
@@ -65,11 +77,14 @@ export function Roadmap({ plan, go, update }) {
   const [pickedWeek, setPickedWeek] = useState('')
   const [filter, setFilter] = useState('All tasks')
   const [message, setMessage] = useState('')
-  const { save, busy, error, setError } = useSave(update)
+  const { save, busy: saving, error, setError } = useSave(update)
+  const [recording, setRecording] = useState(false)
+  const busy = saving || recording
   const { tasks, selected, progress, profile, nextId, finish, warning } = plan
   if (!selected) return <NoPath go={go} />
 
-  const weeks = weeksFor(tasks)
+  const sessions = studySessions(tasks)
+  const weeks = weeksFor(sessions)
   const nextTask = tasks.find(task => task.id === nextId) || tasks.find(task => !task.completed)
   const suggestedWeek = nextTask?.date ? startOfWeek(nextTask.date) : 'later'
   const active = weeks.find(w => w.key === pickedWeek) || weeks.find(w => w.key === suggestedWeek) || weeks[0]
@@ -77,8 +92,8 @@ export function Roadmap({ plan, go, update }) {
   const visible = (active?.items || []).filter(task => filter === 'All tasks' ||
     (filter === 'Done' ? task.completed : !task.completed))
   const days = [...new Set(visible.map(task => task.date))].sort()
-  const month = active?.key.slice(0, 7)
-  const monthTasks = weeks.filter(w => w.key.startsWith(month)).flatMap(w => w.items)
+  // A week can include the end of one month and the start of another.
+  const months = [...new Set(active?.items.map(t => t.date?.slice(0, 7) || 'later'))].sort()
   const done = tasks.filter(task => task.completed).length
   const today = indiaToday()
   function select(key) {
@@ -105,6 +120,26 @@ export function Roadmap({ plan, go, update }) {
       select('')
       setMessage(profile.paused ? 'Schedule resumed.' : 'Schedule paused. Your progress is saved.')
     })
+  }
+
+  async function record(task, minutes) {
+    if (busy) return
+    setChecking(false)
+    setRecording(true)
+    setError('')
+    setMessage('')
+    try {
+      await update('post', '/tasks/' + task.id + '/practice', {
+        date: task.date, minutes, expectedRemaining: task.remainingMinutes,
+      })
+      select('')
+      setMessage(duration(minutes) + ' logged. ' + (minutes === task.remainingMinutes
+        ? 'Task completed.' : duration(task.remainingMinutes - minutes) + ' left on this task.'))
+    } catch (e) {
+      setError(e.message || 'Unable to log this session. Try again.')
+    } finally {
+      setRecording(false)
+    }
   }
 
   function toggle(task) {
@@ -149,8 +184,8 @@ export function Roadmap({ plan, go, update }) {
       {profile.paused ? <p>Your schedule is paused. Resume to assign dates to the remaining work.</p>
         : profile.exams.includes(today) ? <p>You have an exam today. Take this day off.</p>
         : tasks.length > 0 && done === tasks.length ? <p className="pl-success">All tasks completed. Review your skill ratings in your profile.</p>
-        : <p>Complete tasks in order. Dates show when to start each task, which can take more than one day.
-          Adjust exam dates under Study time in your profile.</p>}
+        : !!nextId && <p>Log minutes on the next task to save partial progress.
+          Check its box to finish without logging time.</p>}
       <div id="deadline-panel" hidden={!checking}>
         {checking && <DeadlineCheck profile={profile} today={today} saving={busy} onApply={applySchedule} />}
       </div>
@@ -159,13 +194,18 @@ export function Roadmap({ plan, go, update }) {
     {message && <span className="pl-success" role="status">{message}</span>}
     {active ? <>
       <div className="panel pl-stack">
-        <div className="pl-between">
-          <div>
-            <h3>{active.key === 'later' ? 'Unscheduled work' : formatDay(active.key, { month: 'long', year: 'numeric' }) + ' milestone'}</h3>
-            <p>{distinctSkills(monthTasks).join(' · ')}</p>
+        {months.map(month => {
+          const rows = sessions.filter(row => (row.date?.slice(0, 7) || 'later') === month)
+          const ending = rows.filter(row => row.part === row.parts)
+          return <div key={month} className="pl-between">
+            <div>
+              <h3>{month === 'later' ? 'Unscheduled work' : formatDay(month + '-01', { month: 'long', year: 'numeric' }) + ' milestone'}</h3>
+              <p>{distinctSkills(rows).join(' · ')} · {duration(pendingTime(rows))} left</p>
+            </div>
+            {ending.length > 0 && <strong className="pl-row accent"><ListChecks size={18} />
+              {ending.filter(t => t.completed).length} / {ending.length} tasks finished</strong>}
           </div>
-          <strong className="pl-row accent"><ListChecks size={18} /> {monthTasks.filter(t => t.completed).length} / {monthTasks.length}</strong>
-        </div>
+        })}
         <div className="pl-between">
           <div className="pl-week">
             <button className="btn alt" disabled={current <= 0} aria-label="Previous week" onClick={() => select(weeks[current - 1].key)}>
@@ -181,7 +221,7 @@ export function Roadmap({ plan, go, update }) {
           {nextTask && active.key !== suggestedWeek && <button className="btn alt" onClick={() => select(suggestedWeek)}>Go to next task</button>}
         </div>
         <div className="pl-between">
-          <span className="pl-muted">This week · {distinctSkills(active.items).join(', ')} · {duration(active.items.reduce((n, t) => n + t.minutes, 0))}</span>
+          <span className="pl-muted">{active.key === 'later' ? 'Paused' : 'Week goal'} · {distinctSkills(active.items).join(', ')} · {duration(pendingTime(active.items))} left</span>
           <div className="pl-row">
             {['All tasks', 'To do', 'Done'].map(item => <button className="pl-chip" key={item}
               aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}
@@ -192,10 +232,14 @@ export function Roadmap({ plan, go, update }) {
       {days.map(date => <section key={date || 'later'} className="panel pl-stack">
         <div className="pl-between">
           <h3>{date ? formatDay(date, { weekday: 'long', day: 'numeric', month: 'short' }) : 'Awaiting schedule'}</h3>
-          {date === today && <span className="pl-tag">Today</span>}
+          <div className="pl-row">
+            {date === today && <span className="pl-tag">Today</span>}
+            {date && active.items.some(task => task.date === date && !task.completed) &&
+              <span className="pl-muted">{duration(pendingTime(active.items.filter(task => task.date === date)))} planned</span>}
+          </div>
         </div>
         {visible.filter(task => task.date === date).map(task =>
-          <Task key={task.id} task={task} isNext={task.id === nextId} toggle={toggle} busy={busy} />)}
+          <Task key={task.id} task={task} isNext={task.id === nextId && task.ready} toggle={toggle} busy={busy} record={record} />)}
       </section>)}
     </> : <div className="panel pl-stack">
       <p>No tasks to schedule. Check your skill ratings or explore a different role.</p>

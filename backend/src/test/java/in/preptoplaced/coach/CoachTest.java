@@ -34,11 +34,12 @@ class CoachTest {
         var dataSource = new DriverManagerDataSource("jdbc:h2:mem:coach-" + id
                 + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1","sa","");
         var scripts = new ResourceDatabasePopulator();
-        for (String name : List.of("V1__accounts","V2__planner","V4__coach","V5__mentor_sources"))
+        for (String name : List.of("V1__accounts","V2__planner","V4__coach","V5__mentor_sources","V8__task_practice"))
             scripts.addScript(new ClassPathResource("db/migration/" + name + ".sql"));
         scripts.execute(dataSource);
         db = new JdbcTemplate(dataSource);
         db.update("INSERT INTO app_user(id,email,password_hash) VALUES(?,?,?)", id,id+"@example.org","placeholder");
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V10__mentor_sessions.sql")).execute(dataSource);
         var plans = new PlanService(db);
         plans.save(id,new Profile("Riya","BE","Computer Engineering",3,
                 Map.of("Java",3),List.of("Backend"),List.of("Java Backend Developer"),60,
@@ -115,5 +116,38 @@ class CoachTest {
                 && !evidence.contains("ConfidentialX") && !evidence.contains("Riya")
                 && !evidence.contains(id.toString())), any());
         assertEquals(fresh, service.history(me).getLast());
+    }
+
+    @Test
+    void separateEncryptedConversationsScopeHistoryRetrievalAndCascades() throws IOException {
+        var key = new PrivateText(Base64.getEncoder().encodeToString(new byte[32]),JsonMapper.builder().build());
+        var sessions = new ConversationController(db,key);
+        var provider = mock(GuidanceAi.class);
+        when(provider.available()).thenReturn(true);
+        when(provider.mentor(anyString(),any())).thenReturn(Optional.of(new GuidanceAi.Reply("Try again","readingsOnly")));
+        var chat = new MentorController(db,key,new PlanService(db),provider,new Library(db,false));
+        var a = sessions.create(me,new ConversationController.Name("Backend interview"));
+        var b = sessions.create(me,new ConversationController.Name("Placement schedule"));
+        assertTrue(sessions.sessions(other).isEmpty());
+        assertEquals(2,sessions.sessions(me).size());
+        assertThrows(ResponseStatusException.class, () -> sessions.create(me,new ConversationController.Name(" backend INTERVIEW ")));
+        assertFalse(db.queryForObject("SELECT encrypted_title FROM coach_session WHERE id=?",String.class,a.id()).contains(a.title()));
+        var first = chat.askIn(me,a.id(),new MentorController.ChatInput("Interview prep for UniqueA",true));
+        chat.askIn(me,b.id(),new MentorController.ChatInput("Plan for UniqueB",true));
+        chat.askIn(me,b.id(),new MentorController.ChatInput("Tell me more",true));
+        verify(provider).mentor(argThat(e -> e.contains("Tell me more") && e.contains("UniqueB") && !e.contains("UniqueA")),any());
+        assertTrue(chat.history(me).isEmpty());
+        assertEquals(List.of(first),chat.conversation(me,a.id()));
+        assertThrows(ResponseStatusException.class, () -> chat.conversation(other,a.id()));
+        assertThrows(ResponseStatusException.class, () -> chat.askIn(other,a.id(),new MentorController.ChatInput("What next?",true)));
+        assertThrows(ResponseStatusException.class, () -> sessions.delete(other,a.id()));
+        chat.clear(me);
+        assertEquals(2,chat.conversation(me,b.id()).size());
+        sessions.delete(me,b.id());
+        assertThrows(ResponseStatusException.class, () -> chat.conversation(me,b.id()));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM coach_exchange",Integer.class));
+        db.update("DELETE FROM app_user WHERE id=?",id);
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM coach_session",Integer.class));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM coach_exchange",Integer.class));
     }
 }

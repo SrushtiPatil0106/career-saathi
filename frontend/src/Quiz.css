@@ -1,0 +1,20 @@
+.quiz-evidence .pl-between > div { flex: 1 1 280px; min-width: 0; }
+.quiz-evidence .pl-details summary { padding-top: 12px; }
+.quiz-topics { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13px; }
+.quiz-topics li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.quiz-topics a, .quiz-check legend { overflow-wrap: anywhere; }
+.quiz-topics b { text-align: right; }
+.quiz-check legend, .quiz-check span { line-height: 1.6; }
+@container (max-width: 570px) {
+  .quiz-topics li { grid-template-columns: minmax(0, 1fr); }
+  .quiz-topics b { text-align: left; }
+  .quiz-check fieldset > div { grid-template-columns: minmax(0, 1fr); }
+  .quiz-evidence .btn { width: 100%; }
+}

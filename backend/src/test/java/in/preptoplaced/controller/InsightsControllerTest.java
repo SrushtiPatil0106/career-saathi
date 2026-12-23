@@ -25,7 +25,7 @@ class InsightsControllerTest {
         var source = new DriverManagerDataSource(
                 "jdbc:h2:mem:insights-"+student+";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "sa", "");
         var scripts = new ResourceDatabasePopulator();
-        for (String name : List.of("V1__accounts","V2__planner","V4__coach","V6__quiz"))
+        for (String name : List.of("V1__accounts","V2__planner","V4__coach","V6__quiz","V8__task_practice"))
             scripts.addScript(new ClassPathResource("db/migration/"+name+".sql"));
         scripts.execute(source);
         db = new JdbcTemplate(source);

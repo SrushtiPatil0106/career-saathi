@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Run PrepToPlaced on your computer · 0.5.0</title>
+<title>Run PrepToPlaced on your computer · 0.6.0</title>
 <style>
 * { box-sizing:border-box }
 :root { font:16px/1.66 system-ui,sans-serif; color:#45475e; --ink:#201d39; --brand:#5631cd; --line:#e5e3f1; --tint:#f5f3ff; --paper:white; --teal:#106746; --mint:#edf9f4; scroll-padding-top:1rem }
@@ -89,7 +89,7 @@ summary { font-weight:650; padding:.5rem 0; cursor:pointer }
       <circle cx="24" cy="23" r="3" fill="white"/>
     </svg>PrepToPlaced
   </div>
-  <span>Student edition · 0.5.0</span>
+  <span>Student edition · 0.6.0</span>
 </header>
 <main>
   <aside>
@@ -117,7 +117,7 @@ summary { font-weight:650; padding:.5rem 0; cursor:pointer }
     <p class="tag">Complete ZIP · Local setup</p>
     <h1>Run PrepToPlaced on your computer</h1>
     <p>All you need is Java 21 and a browser. The complete ZIP includes the React screens, Spring Boot server and a local H2 database. You can practise without a ChatGPT account or a Gemini key.</p>
-    <div class="box"><strong>Already used version 0.2.0, 0.3.0, 0.4.0 or 0.4.1?</strong> <a href="#upgrade">Copy your progress safely</a> before the first launch. For a fresh installation, start below.</div>
+    <div class="box"><strong>Already used version 0.2.0, 0.3.0, 0.4.0, 0.4.1 or 0.5.0?</strong> <a href="#upgrade">Copy your progress safely</a> before the first launch. For a fresh installation, start below.</div>
     <section id="folder">
       <h2>1. Extract the project</h2>
       <p data-os="win"><strong>Windows</strong> · In Downloads, right-click the complete ZIP and choose <strong>Extract All…</strong>. Pick a private, writable folder outside OneDrive and click <strong>Extract</strong>. Open the extracted <code>preptoplaced</code> folder in File Explorer.</p>
@@ -174,6 +174,9 @@ summary { font-weight:650; padding:.5rem 0; cursor:pointer }
         <li>Keep daily study time at one hour, select a target date next month and click <strong>See recommendations</strong>. Compare the three paths.</li>
         <li>Open <strong>Dashboard</strong>. Complete the first practice task and tick its checkbox. Use <strong>Log time</strong> to record the minutes you actually studied. Reload the page to check that both were saved. Open <strong>Study insights</strong> to see your logged time and practice results.</li>
         <li>Open <strong>My roadmap → Check deadline</strong>. Preview a shorter daily budget and see whether your tasks still fit. Choose <strong>Apply schedule</strong> only if you want to keep the new settings.</li>
+        <li>Try <strong>My roadmap → Log this session</strong>. Enter five minutes. Reload the dashboard and check the study log. This action already records the minutes.</li>
+        <li>Open <strong>Job analyser → Try a sample posting</strong>. Analyse it, check off a practice exercise and reopen it under Recent comparisons. Try a quiz in Skill gaps to see results by skill.</li>
+        <li>Use <strong>Career mentor → New chat</strong> to keep interview prep separate from study questions. Earlier chats remain in General.</li>
         <li>Open <strong>Projects</strong>, save an idea and click <strong>Practise interview</strong>. Leave it marked as a proposal. Try the optional timer, explain how you would build it and use the feedback to refine your next answer.</li>
       </ol>
       <div class="box"><strong>What happened behind the scenes?</strong> React sent your task update to Java through an HTTP request. Spring Security checked your login. The server checked the task prerequisites, saved the change in H2 and returned your updated plan. The chart uses study minutes, so checking a task alone won’t add time.</div>
@@ -184,7 +187,7 @@ summary { font-weight:650; padding:.5rem 0; cursor:pointer }
       <p>Next time, repeat steps 3 and 4 in the same folder and <strong>Sign in</strong>. Keep the entire <code>data</code> folder private. Its database contains personal details and its <code>history.key</code> protects your transcripts. Keep an encrypted backup with the app stopped. Never put these files in Git or a shared ZIP.</p>
     </section>
     <section id="upgrade">
-      <h2>Move your data to PrepToPlaced 0.5.0</h2>
+      <h2>Move your data to PrepToPlaced 0.6.0</h2>
       <p>This procedure is for the default local H2 setup. If you only tried the cloud preview, start fresh at <a href="#folder">step 1</a>. If you configured PostgreSQL or Docker, back up that database and the history key separately and consult the README.</p>
       <ol>
         <li>Stop both versions with <kbd>Ctrl</kbd> + <kbd>C</kbd> and wait for their terminals to return to the prompt. Leave your previous project intact.</li>
@@ -197,7 +200,7 @@ summary { font-weight:650; padding:.5rem 0; cursor:pointer }
 └── data/
     ├── saathi.mv.db
     └── history.key</code></div>
-      <p>Start 0.5.0 from its new folder. Sign in with your original local email and password. Verify your profile, roadmap progress and any chat or interview history. If something is missing, stop the new app and check the copied files. You can reopen the original folder to recover your old state. Keep each version paired with its own database.</p>
+      <p>Start 0.6.0 from its new folder. Sign in with your original local email and password. Verify your profile, roadmap progress and any chat or interview history. Earlier mentor messages are under General. Existing job summaries stay available. Analyse a posting again to build a new checklist. If something is missing, stop the new app and check the copied files. You can reopen the original folder to recover your old state. Keep each version paired with its own database.</p>
     </section>
     <section id="help">
       <h2>Troubleshooting</h2>
